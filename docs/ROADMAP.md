@@ -69,6 +69,7 @@ Valid ideas, not decided.
 
 | ID | Area | Item | Design record |
 |----|------|------|---------------|
+| E34 | Frame (player, kiosk) | **Display watchdog:** the frame notices when its screen stops checking in and recovers on its own (restart the kiosk, then reboot if it repeats), logging which piece was showing. Prompted by a one-off freeze on *Glyphoras* (2026-11-30) that left no trace in the logs and needed a manual Reboot | HANDOFF §17 "Display watchdog" (noted 2026-11-30). Small to medium; restarting only the kiosk needs a Tier-2 polkit rule |
 | E28 | Player (frame, Mac) | The outgoing piece freezes while the next Connected piece generates: same-origin iframes share the page's main thread, so a heavy synchronous generate stalls the sketch on screen. The iOS app now gives each piece its own web process. Chromium isolates only cross-origin iframes, so the frame's equivalent would be serving the incoming bundle from a second origin (another port, or a host alias), a design question with a same-origin-mirror cost to weigh (sessionStorage flags, RPC) | HANDOFF §20 2026-09-16, the device round |
 | E22 | Display | Ambient letterbox background: an optional setting that fills a Fit piece's black bars with gradients drawn from the piece's own colours, instead of black. **Parked, not committed** (Matt, 2026-08-09) | HANDOFF §17 "Ambient letterbox background". Medium. Opt-in, default black, since the bare black stage is a stated product rule. Most visible on the square frame, where nearly everything letterboxes |
 

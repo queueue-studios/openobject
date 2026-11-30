@@ -1096,6 +1096,41 @@ Start with (1) and keep the backdrop **static per clip**. An animated or driftin
 - **Open: scope of the setting.** Per display, like Sound (§12), so a Mac and the frame can differ, or one global choice. Undecided, and the wording is Matt's call; the shape is a Background control offering Black or something ambient.
 - **Acceptance has to be stated objectively**, not as "does it look right": a measured target for the backdrop's brightness and its contrast against the piece's edge, judged on the real panel. A backdrop that competes with the art is the failure mode, and it is a quiet one.
 
+### Display watchdog: recover a frozen screen without a person (noted 2026-11-30)
+
+**What happened.** On 2026-11-30 the frame's screen froze on a *Glyphoras* token. The player stayed up
+(the control panel answered from another device), and only a manual **Reboot** brought the art back. The
+frame's logs for that boot (07:43 to 10:26) show nothing: the i915 graphics driver initialised cleanly and
+never reported a hang, there was no out-of-memory event, and Chromium logged no crash or restart. The
+power cut that morning (journal and EFI partition left uncleanly closed, repaired at boot) and a run of
+Wi-Fi firmware resets while the router came back (07:43 to 07:49) both came before the freeze, and the
+display was seen running normally after them. *Glyphoras* had played on Quality High for days before
+with no trouble. Best reading: a one-off stall inside the display page, most likely in the artwork,
+which shares the page's main thread with `display.js` (same-origin iframe, see E28), so the rotation
+stopped with it.
+
+**The gap it exposed.** Nothing on the frame notices a stuck screen. The kiosk unit restarts Chromium only
+if the process exits, and a hung page does not exit. For an appliance meant to run unattended (and for the
+next owner, who may not know how to SSH in), the frame should recover on its own.
+
+**Sketch.**
+- **Signal.** The display already polls `/api/display` every 5 s (`display.js` `tick`), so the player can
+  record when the kiosk's display last checked in. A hung main thread stops that poll, which is the case
+  seen here. A poll can keep running while the screen itself is stuck (a stalled compositor or GPU), so a
+  stronger signal is a heartbeat stamped from `requestAnimationFrame`, sent with the poll: it proves frames
+  are being produced, not only that JS runs.
+- **Scope.** Frame role only, and only the kiosk's own display (the localhost client). A Mac browser tab
+  is throttled when hidden and is not ours to restart.
+- **Recovery, in steps.** First restart the kiosk (Chromium) after a few minutes without a heartbeat. If
+  it freezes again soon after, reboot. Restarting `openobject-kiosk.service` from the player needs a new
+  polkit rule (a Tier-2 installer change, so existing frames need the installer re-run), while Reboot is
+  already permitted (§10) and would work on every frame today, at the cost of a slower recovery.
+- **Leave a trace.** Log each recovery to the journal with which piece was on screen, so a repeat is
+  diagnosable without catching it live. The missing clue on 2026-11-30 was what Chromium was doing at
+  the moment of the freeze.
+- **Open:** the threshold (long enough that a slow Connected generate never trips it; §7 already allows a
+  30 s reveal backstop), and whether Sleep's blank screen needs to keep the heartbeat alive.
+
 ---
 
 ## 18. Appendix: original White Walls reset (for owners who want to keep it)
