@@ -277,10 +277,11 @@ import Foundation
     }
 }
 
-// The web view's box on the stage (display.css .layer.aspect / .layer.crop).
+// The web view's box on the stage (display.css .layer.aspect / .layer.min-aspect / .layer.crop).
 @Suite struct ConnectedLayoutTests {
-    private func piece(aspect: String? = nil, crop: Double? = nil, fit: Fit = .fit) -> DisplayItem {
-        DisplayItem(id: "x", kind: .connected, format: nil, fit: fit, collection: "c", crop: crop, aspect: aspect)
+    private func piece(aspect: String? = nil, minAspect: String? = nil, crop: Double? = nil, fit: Fit = .fit) -> DisplayItem {
+        DisplayItem(id: "x", kind: .connected, format: nil, fit: fit, collection: "c", crop: crop, aspect: aspect,
+                    minAspect: minAspect)
     }
     private func expectEqual(_ a: CGSize, _ b: CGSize) {
         #expect(abs(a.width - b.width) < 0.01 && abs(a.height - b.height) < 0.01, "\(a) vs \(b)")
@@ -311,6 +312,26 @@ import Foundation
         // Fill: the smallest box of that ratio that covers the stage.
         expectEqual(ConnectedLayout.box(for: piece(aspect: "1 / 1", fit: .fill), in: landscape), CGSize(width: 1194, height: 1194))
         expectEqual(ConnectedLayout.box(for: piece(aspect: "3 / 2", fit: .fill), in: portrait), CGSize(width: 852 * 1.5, height: 852))
+    }
+
+    @Test func minAspectSquaresOnlyANarrowerStage() {
+        // Glyphoras ("1 / 1"): a portrait phone gets a centered full-width square...
+        expectEqual(ConnectedLayout.box(for: piece(minAspect: "1 / 1"), in: CGSize(width: 393, height: 852)), CGSize(width: 393, height: 393))
+        // ...while a landscape iPad, a 16:9 TV and a square stage are filled exactly as with no declaration.
+        expectEqual(ConnectedLayout.box(for: piece(minAspect: "1 / 1"), in: CGSize(width: 1194, height: 834)), CGSize(width: 1194, height: 834))
+        expectEqual(ConnectedLayout.box(for: piece(minAspect: "1 / 1"), in: CGSize(width: 1920, height: 1080)), CGSize(width: 1920, height: 1080))
+        expectEqual(ConnectedLayout.box(for: piece(minAspect: "1 / 1"), in: CGSize(width: 600, height: 600)), CGSize(width: 600, height: 600))
+        // A declared aspect wins over it, as in display.js.
+        expectEqual(ConnectedLayout.box(for: piece(aspect: "16 / 9", minAspect: "1 / 1"), in: CGSize(width: 393, height: 852)),
+                    CGSize(width: 393, height: 393.0 * 9 / 16))
+    }
+
+    @Test func minAspectReachesTheWireAndTheLocalCopy() throws {
+        let json = #"{"id":7,"kind":"connected","collection":"glyphoras","minAspect":"1 / 1"}"#
+        let item = try JSONDecoder().decode(DisplayItem.self, from: Data(json.utf8))
+        #expect(item.minAspect == "1 / 1")
+        let back = try JSONDecoder().decode(DisplayItem.self, from: JSONEncoder().encode(item))
+        #expect(back.minAspect == "1 / 1")
     }
 
     @Test func cropOversizesTheLayer() {

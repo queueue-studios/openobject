@@ -234,6 +234,14 @@ function render(layer, item, onReady) {
       layer.classList.add('aspect');
       el.style.setProperty('--ar', item.aspect);
     }
+    // A piece that fills any stage by its own code but crowds its sides when the stage is narrower than a
+    // ratio (Glyphoras on a portrait phone) declares minAspect instead: on a stage at least that wide it
+    // fills edge to edge as before; on a narrower one it gets a centered box of that ratio, the full width,
+    // with the bare stage above and below (display.css .layer.min-aspect, HANDOFF §6).
+    else if (item.minAspect) {
+      layer.classList.add('min-aspect');
+      el.style.setProperty('--min-ar', item.minAspect);
+    }
   } else if (item.kind === 'video') {
     el = document.createElement('video');
     el.muted = muted;         // the display's Sound setting (§12); may fall back to muted below

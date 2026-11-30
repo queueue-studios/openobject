@@ -113,6 +113,17 @@ body {
   aspect-ratio: var(--ar);
 }
 
+/* Min-aspect: a connected piece with no shape of its own that fills any stage, but crowds its sides
+   when the stage is narrower than a ratio (per-collection `minAspect`, Glyphoras: "1 / 1"). At or wider
+   than the ratio the iframe fills the stage exactly as with no declaration; narrower (a portrait phone),
+   it keeps the full width and is capped at width / ratio tall, centred, so the bare stage shows above
+   and below (HANDOFF §6). */
+.layer.min-aspect { display: flex; align-items: center; justify-content: center; }
+.layer.min-aspect iframe {
+  width: 100%;
+  height: min(100dvh, 100dvw / (var(--min-ar)));
+}
+
 /* Fit = whole piece, original aspect, black fills the rest. Fill = cover, center-crop. */
 .fit-fit  img, .fit-fit  video { object-fit: contain; }
 .fit-fill img, .fit-fill video { object-fit: cover; object-position: center; }

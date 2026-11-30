@@ -88,6 +88,7 @@ public enum ConnectedURL {
             item.collection ?? "", item.tokenId ?? "", item.sourceURL ?? "", item.perToken ? "1" : "0",
             item.animate ? "1" : "0", item.speed.map(JSScalar.jsNumber) ?? "", item.choice ?? "",
             item.rpcUrl ?? "", controls, item.crop.map(JSScalar.jsNumber) ?? "", item.aspect ?? "",
+            item.minAspect ?? "",
         ].joined(separator: "|")
     }
 

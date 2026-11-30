@@ -788,9 +788,15 @@ const REGISTRY = [
     // self-contained data:text/html page (114 KB, no external assets) and whose image is an inline SVG still.
     // The page is a WebGL2 flower drawn as a grid of glyphs (always 140 rows tall, whatever the window), with
     // a generated score played by Web Audio. It has no native size or shape: the canvas fills its window and
-    // the camera fits the whole plant in view, so it fills the stage on the 1:1 frame and a 16:9 Mac alike.
+    // the camera fits the plant in view, so it fills the stage on the 1:1 frame and a 16:9 Mac alike.
     // No `aspect` on purpose: its ground is a near-black with a faint centre glow, not #000, so a letterbox
-    // edge could show as a seam; no `crop`.
+    // edge could show as a seam, and a square on a 16:9 Mac would give up the full stage; no `crop`.
+    // But the camera fits the plant's skeleton, and an open bloom spreads wider than that, which only shows
+    // once the WIDTH is the tight side: on a portrait phone the bloom ran off both edges (Matt, iPhone,
+    // 2026-11-29; the artist's own page does the same in a phone-sized browser). `minAspect` keeps the
+    // stage from ever being narrower than square: a portrait screen gets a centered full-width square with
+    // the bare stage above and below; the frame, a Mac and a landscape phone are unchanged (HANDOFF §6).
+    minAspect: '1 / 1',
     //
     // The artwork's script ships gzip-compressed inside the page (a base64 string its loader inflates with
     // DecompressionStream). inflateInline unpacks it at mirror time into a plain inline script, so the two

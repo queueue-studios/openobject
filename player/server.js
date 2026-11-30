@@ -1001,6 +1001,7 @@ const withConnectedFlags = (item) => {
     rpcUrl: c && c.liveRpc ? 'rpc' : null,
     crop: c && c.crop ? c.crop : null, // art occupies this centered fraction; display zooms it edge to edge
     aspect: c && c.aspect ? c.aspect : null, // declared aspect → display letterboxes it natively (§6)
+    minAspect: c && c.minAspect ? c.minAspect : null, // never narrower than this: a portrait stage gets a centered box of it (§6)
     // A GPU-heavy collection's pixel density for a FRAME display (display.js applies it only there); other
     // displays keep the bundle's own default. Lets the weak XXL GPU render inkField ~4x lighter (§8).
     framePixelDensity: c && c.framePixelDensity != null ? c.framePixelDensity : null,

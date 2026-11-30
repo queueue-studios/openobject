@@ -59,6 +59,9 @@ public struct DisplayItem: Sendable, Hashable, Identifiable, Codable {
     public let crop: Double?
     /// A declared aspect ratio, CSS spelling ("1920 / 1080"); the display letterboxes it (§6).
     public let aspect: String?
+    /// A ratio the stage box is never narrower than (CSS spelling): a narrower stage gets a centered
+    /// full-width box of it, a wider one is filled as with no declaration (Glyphoras, §6).
+    public let minAspect: String?
     /// A GPU-heavy bundle's pixel density for a frame Display, and for phones (`?_pix:<n>`, display.js).
     public let framePixelDensity: Double?
     /// sessionStorage keys the display sets right before the bundle loads (inkField's force-live).
@@ -71,7 +74,7 @@ public struct DisplayItem: Sendable, Hashable, Identifiable, Codable {
                 collection: String? = nil, tokenId: String? = nil, sourceURL: String? = nil,
                 perToken: Bool = false, animate: Bool = false, speed: Double? = nil, choice: String? = nil,
                 controls: [String: String]? = nil, rpcUrl: String? = nil, crop: Double? = nil,
-                aspect: String? = nil, framePixelDensity: Double? = nil,
+                aspect: String? = nil, minAspect: String? = nil, framePixelDensity: Double? = nil,
                 sessionFlags: [String: String]? = nil, awaitPaint: Bool = false) {
         self.id = id
         self.kind = kind
@@ -90,6 +93,7 @@ public struct DisplayItem: Sendable, Hashable, Identifiable, Codable {
         self.rpcUrl = rpcUrl
         self.crop = crop
         self.aspect = aspect
+        self.minAspect = minAspect
         self.framePixelDensity = framePixelDensity
         self.sessionFlags = sessionFlags
         self.awaitPaint = awaitPaint
@@ -100,7 +104,7 @@ public struct DisplayItem: Sendable, Hashable, Identifiable, Codable {
         case collection
         case tokenId = "token_id"
         case sourceURL = "source_url"
-        case perToken, animate, speed, choice, controls, rpcUrl, crop, aspect, framePixelDensity
+        case perToken, animate, speed, choice, controls, rpcUrl, crop, aspect, minAspect, framePixelDensity
         case sessionFlags, awaitPaint
     }
 
@@ -144,6 +148,7 @@ public struct DisplayItem: Sendable, Hashable, Identifiable, Codable {
         rpcUrl = optString(.rpcUrl)
         crop = optDouble(.crop)
         aspect = optString(.aspect)
+        minAspect = optString(.minAspect)
         framePixelDensity = optDouble(.framePixelDensity)
         sessionFlags = ((try? c.decodeIfPresent([String: JSScalar].self, forKey: .sessionFlags)) ?? nil)?
             .mapValues(\.text)
@@ -172,6 +177,7 @@ public struct DisplayItem: Sendable, Hashable, Identifiable, Codable {
         try c.encodeIfPresent(rpcUrl, forKey: .rpcUrl)
         try c.encodeIfPresent(crop, forKey: .crop)
         try c.encodeIfPresent(aspect, forKey: .aspect)
+        try c.encodeIfPresent(minAspect, forKey: .minAspect)
         try c.encodeIfPresent(framePixelDensity, forKey: .framePixelDensity)
         try c.encodeIfPresent(sessionFlags, forKey: .sessionFlags)
         if awaitPaint { try c.encode(true, forKey: .awaitPaint) }

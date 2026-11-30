@@ -249,7 +249,9 @@ editions collected before the sale closed put a small crown on one passer-by and
 the chain holding her hand. The crowd never stops walking. It's widescreen too, with the same **Fit** and
 **Fill** choice on its card.
 And Gruff's *Glyphoras* are flowers drawn entirely out of tiny glowing symbols, each one swaying gently
-against the dark and playing its own soft, ever-changing music. It fills any screen, square or widescreen.
+against the dark and playing its own soft, ever-changing music. It fills any screen, square or widescreen;
+on a screen held upright, like a phone or iPad, it shows as a square in the middle, with black above
+and below, so the whole flower fits.
 It has three settings (in Settings): **Music** starts **On**; **Grow On Open** starts **On**, so the
 flower grows from a seed each time it comes up in the rotation, taking about fifteen seconds to bloom
 (turn it off to have it appear already in bloom); and **Quality** starts on **High**, with a lighter **Standard** to try if the motion
