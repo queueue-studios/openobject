@@ -1109,6 +1109,34 @@ with no trouble. Best reading: a one-off stall inside the display page, most lik
 which shares the page's main thread with `display.js` (same-origin iframe, see E28), so the rotation
 stopped with it.
 
+**It recurred 2026-12-02, and a live snapshot narrowed it.** After about two days of uptime the screen
+froze again, this time on token #236 (a different token). Taken while frozen, before anything was
+touched: the machine was idle (load 0.01, 95% idle, 13.9 GB of 15.7 GB memory free); Chromium's renderer
+and GPU process were near 0% CPU against lifetime averages of 57% and 22%, and the GPU clock read 0 MHz,
+so **nothing was being drawn**; i915 had **no error state collected** (no GPU hang); and the display page's
+keep-alive connection to the player kept carrying its 5 s `/api/display` poll, so **`display.js` was still
+running**. The page's code was alive and the artwork was not spinning; the drawing pipeline below it
+(Chromium's compositor, cage/Wayland, or the display output) had stopped presenting frames. **Restarting
+only the kiosk (`systemctl restart openobject-kiosk`) recovered it**, no reboot needed. Two consequences
+for the design below: the poll alone would *not* have caught this freeze, so the `requestAnimationFrame`
+heartbeat is required, not optional; and a kiosk restart is the right first recovery. Both freezes landed
+on *Glyphoras*, but that says nothing: the rotation was all Glyphoras tokens at the time. What does
+stand out is timing: the frame had run 10 days (boot of 2026-11-20) with no reported freeze, and both
+freezes came after the 2026-11-30 power-cut boot, which was also the first boot to run update `b45659b`
+(the `minAspect` layout, applied to every Glyphoras iframe). The frame's package history rules out the
+other suspect: nothing has been installed or upgraded since the 2026-11-05 install (no unattended
+upgrades; kernel 6.12.115, Mesa 25.0.7, cage 0.2.0 on wlroots 0.18, Chromium 156.0.8078.79), so
+`b45659b` is the only software that changed.
+
+**Test running since 2026-12-02 (roadmap C2).** The frame's own kiosk now skips the `minAspect` rule
+(`display.js` `onFrameKiosk()`: a frame Host viewed from localhost). On the square panel the rule changed
+nothing visible, so the screen looks the same and the kiosk is back on the exact layout it ran for the 10
+freeze-free days; a phone browsing the frame's `/display`, and every other display, keeps the rule. The
+link is unproven: there is no known mechanism by which a flex container and a `dvh`/`dvw` height would
+stall the compositor, and the power cut is a coincident suspect. Read it as: no freeze over a week of
+all-day running points at the rule (keep the skip, and look at why); another freeze clears the rule (remove
+the skip) and leaves an unknown cause, which is the watchdog's job.
+
 **The gap it exposed.** Nothing on the frame notices a stuck screen. The kiosk unit restarts Chromium only
 if the process exits, and a hung page does not exit. For an appliance meant to run unattended (and for the
 next owner, who may not know how to SSH in), the frame should recover on its own.
@@ -1122,9 +1150,11 @@ next owner, who may not know how to SSH in), the frame should recover on its own
 - **Scope.** Frame role only, and only the kiosk's own display (the localhost client). A Mac browser tab
   is throttled when hidden and is not ours to restart.
 - **Recovery, in steps.** First restart the kiosk (Chromium) after a few minutes without a heartbeat. If
-  it freezes again soon after, reboot. Restarting `openobject-kiosk.service` from the player needs a new
-  polkit rule (a Tier-2 installer change, so existing frames need the installer re-run), while Reboot is
-  already permitted (§10) and would work on every frame today, at the cost of a slower recovery.
+  it freezes again soon after, reboot. Restarting `openobject-kiosk.service` through systemctl would need
+  a new polkit rule (Tier 2), but it may not be needed: the player and the kiosk both run as the
+  `openobject` user, so the player can end the kiosk's `cage` process itself, and the unit's
+  `Restart=always` brings the whole kiosk back two seconds later. That path is Tier 1 and ships over the
+  air. Reboot is already permitted (§10) as the second step.
 - **Leave a trace.** Log each recovery to the journal with which piece was on screen, so a repeat is
   diagnosable without catching it live. The missing clue on 2026-11-30 was what Chromium was doing at
   the moment of the freeze.
