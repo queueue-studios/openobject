@@ -84,7 +84,7 @@ The OS image should boot directly into the OpenObject display with no desktop, l
   window manager, no display manager. (X11 + Openbox is the documented fallback if cage
   misbehaves on the N5105 iGPU, see `installer/README.md`.)
 - **Services:** **systemd** runs the player and the kiosk (replacing `player/supervisor.js`,
-  §15). **Avahi** advertises `openobject.local`. Wi-Fi on the installed frame is owned by
+  §15). **Avahi** advertises `openobject.local`, and the player re-announces its own records, that name's address included, every minute so a router that drops mDNS queries cannot hide the frame (keep-warm, 2026-12-09). Wi-Fi on the installed frame is owned by
   **ifupdown** (what the Debian netinst sets up: `allow-hotplug` + `wpa_supplicant`);
   **NetworkManager** is installed for the future §11 setup-AP but does not manage Wi-Fi yet.
   Because the ifupdown bring-up runs once at boot and never retries, a small
@@ -1200,6 +1200,45 @@ The original software is a standard Android app running in **Waydroid** (a Linea
 ## 20. Build decision log
 
 Living record of decisions taken during the build (newest first). When any of these affect user-facing behavior, the Setup Guide is updated in the same change (§16).
+
+### 2026-12-09: mDNS keep-warm: the player re-announces itself every minute (a router with amnesia hid the frame)
+
+**What happened.** `openobject.local` stopped loading in Safari while the frame played art without a
+hitch. The frame was blameless end to end: Avahi healthy and answering locally, Wi-Fi power-save off
+(the 2026-07-28 fix carried over to the 4C), the netcheck watchdog finding the gateway reachable
+every 35 seconds through the whole outage. The failure was the router's: its multicast delivery
+"forgets" a client within minutes (an IGMP-snooping table that ages out and is never refreshed), so
+the lookup queries other devices send simply never reach the frame. The signature is diagnostic:
+the name resolves for roughly two minutes after any announcement burst (a reboot, an Avahi restart),
+then goes silent, because every record carries a 120-second TTL and nothing re-announces past the
+burst; `bonjour-service`'s own announce loop backs off into silence (noted in passing in the
+2026-07-28 entry). An iPhone on the same Wi-Fi failing the same way convicted the router and
+exonerated the Mac.
+
+**The fix (`player/src/discovery.js`), three parts.** (1) **Keep-warm re-announce:** after
+publishing, the player broadcasts its full record set once a minute, forever, so every client's
+cache stays warm with no query ever needing to cross the router; unsolicited announcements get
+through routers that drop queries. 120s TTL, 60s period, no cold window. `OO_MDNS_REANNOUNCE_MS`
+shortens the period for tests. This reaches two internals of the pinned `bonjour-service`
+(`server.mdns.respond`, `service.records()`), feature-detected and try/caught so a future library
+change degrades to the old behavior instead of crashing. A bonus: `records()` recomputes addresses
+each tick, so a DHCP address change is re-broadcast within a minute. (2) **The service's `host` is
+now the machine's real mDNS name** (hostname's first label + `.local`). Without it,
+`bonjour-service` used the bare `os.hostname()` ("openobject", no suffix), so its SRV record
+pointed at an unresolvable name and its A records answered a question nobody asks; now the A
+records it re-announces are for `openobject.local` itself, which is exactly the record Safari
+needs kept warm. (3) **IPv6 announcements off** (`disableIPv6: true`): Avahi owns the hostname
+with its own chosen address set, and a second responder announcing a *different* set for the same
+name is a conflict that makes Avahi rename the frame (openobject-2.local); identical A records are
+agreement, differing AAAA sets are not, so the player announces A only.
+
+**Verified on the wire** (a `multicast-dns` listener beside a live player, 3s test period): ticks
+on schedule, A records named `<host>.local` with TTL 120 and both of the Mac's IPv4 addresses, no
+AAAA, clean goodbye on stop. On a Mac Host the extra records duplicate mDNSResponder's own with
+identical data, which mDNS treats as agreement (and one packet a minute is negligible); the
+OO_NO_MDNS=1 escape (2026-07-12 entry) is unchanged for scratch Hosts. Rides ordinary self-update;
+server-side only, so no kiosk power-cycle is needed. The router-side cure (enable the IGMP querier
+or disable snooping) remains available to any owner, but the frame no longer depends on it.
 
 ### 2026-12-09: the frame's kiosk does not apply `minAspect` (two screen freezes, then a clean week)
 

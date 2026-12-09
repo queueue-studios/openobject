@@ -496,6 +496,11 @@ Collections can't fetch. Art already on the frame plays exactly as usual.
 - For normal restarts, use the **Restart** button in the control panel.
 - If the control panel won't load, re-check that your device is on the same Wi-Fi as the frame, and
   try the **IP address** shown in the control panel instead of `openobject.local`.
+- If `openobject.local` stops working on **every** device while the art keeps playing, your router
+  has probably "forgotten" how to deliver name lookups to the frame (some home routers do this
+  after a few days). The frame now re-introduces itself to the network every minute, so this heals
+  on its own within a minute or two. If a frame running older software hits it, restarting the
+  router clears it, and the IP address always works in the meantime.
 - If the frame ever **drops off Wi-Fi** (the art is still on screen but the control panel won't load
   from any device), it now keeps its Wi-Fi awake to prevent this, and if it still happens it
   **re-joins on its own in a minute or two**, so give it a moment before reaching for the power. A

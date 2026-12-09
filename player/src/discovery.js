@@ -19,6 +19,21 @@
 // Published as `_openobject._tcp`. bonjour-service adds the leading underscore and the `_tcp`.
 const SERVICE_TYPE = 'openobject';
 
+// How often the keep-warm re-announce broadcasts the Host's records (below). The records carry a
+// 120-second TTL, so announcing every 60 seconds means no client's cache ever goes cold. The env
+// override exists for tests only (a short interval makes the tick observable in seconds).
+const REANNOUNCE_MS = Math.max(1000, Number(process.env.OO_MDNS_REANNOUNCE_MS) || 60 * 1000);
+
+// The name this machine answers to under mDNS: the hostname's first label plus `.local`, which is
+// exactly the name Avahi (frame) or macOS (Mac host) advertises for it. os.hostname() is bare on
+// Debian ("openobject") and may already carry ".local" or a search domain on a Mac, so take the
+// first label and normalize. Passing this as the service's `host` does two things: the SRV record
+// points at a real resolvable name, and bonjour-service announces A records FOR that name.
+function localMdnsHostname() {
+  const os = require('os');
+  return os.hostname().split('.')[0] + '.local';
+}
+
 // Advertise this Host. Returns a handle with .stop() to withdraw the record on shutdown. Never
 // throws: on any error it logs and returns a no-op handle so callers need no try/catch.
 function advertise({ name, port, id, version }) {
@@ -31,6 +46,7 @@ function advertise({ name, port, id, version }) {
     return { stop() {} };
   }
   let bonjour = null;
+  let keepWarm = null;
   try {
     const { Bonjour } = require('bonjour-service');
     // The SECOND constructor argument is the error handler for the underlying mDNS socket. Without
@@ -42,12 +58,50 @@ function advertise({ name, port, id, version }) {
       name,
       type: SERVICE_TYPE,
       port,
+      // The machine's own .local name (see localMdnsHostname). Without this, bonjour-service uses
+      // the BARE os.hostname() ("openobject", no .local), so its SRV record pointed at a name
+      // nothing could resolve and its A records answered a question nobody asks.
+      host: localMdnsHostname(),
+      // A records only. The OS responder (Avahi on the frame, mDNSResponder on a Mac) already owns
+      // this hostname with its own address set; our extra A records carry identical data, which
+      // mDNS treats as agreement. IPv6 addresses are where the sets would DIFFER (Avahi picks one
+      // address, Node would announce them all, link-locals included), and a differing set for a
+      // name Avahi owns is a "conflict" that makes it rename the frame to openobject-2.local. So:
+      // never announce AAAA.
+      disableIPv6: true,
       // TXT records let a client read who this is straight from discovery, no follow-up call needed.
       // Same fields as /api/identity so the two never disagree.
       txt: { id: String(id), name: String(name), version: String(version), role: 'host' },
     });
     service.on('error', (err) => console.warn('[discovery] advertise error:', err && err.message));
     console.log(`[discovery] advertising "${name}" as _${SERVICE_TYPE}._tcp on port ${port}`);
+
+    // Keep-warm re-announce (2026-12-09): broadcast the full record set once a minute, forever.
+    // bonjour-service announces on publish and then backs off into silence, after which the Host is
+    // only found when a client's QUERY reaches it. Routers with broken multicast delivery (an IGMP
+    // snooping table that forgets its clients within minutes, seen in the field on Matt's router)
+    // drop exactly those queries, so the Host "disappears" ~2 minutes after its last announcement
+    // even though it is healthy. Unsolicited announcements still get through such routers; records
+    // carry a 120s TTL, so a 60s re-announce keeps every client's cache warm with no query needed.
+    // This reads two internals of the pinned bonjour-service (server.mdns.respond, service.records),
+    // feature-detected and try/caught, so a future library change degrades to the old behavior
+    // instead of crashing. records() recomputes addresses each tick, so an address change (new DHCP
+    // lease) is re-broadcast within a minute as a bonus.
+    const canRespond = bonjour.server && bonjour.server.mdns
+      && typeof bonjour.server.mdns.respond === 'function' && typeof service.records === 'function';
+    if (canRespond) {
+      keepWarm = setInterval(() => {
+        try {
+          if (!service.destroyed) bonjour.server.mdns.respond(service.records());
+        } catch (err) {
+          console.warn('[discovery] keep-warm announce error:', err && err.message);
+        }
+      }, REANNOUNCE_MS);
+      keepWarm.unref(); // never the reason the process stays alive
+      console.log(`[discovery] keep-warm re-announce every ${Math.round(REANNOUNCE_MS / 1000)}s`);
+    } else {
+      console.warn('[discovery] keep-warm re-announce unavailable in this bonjour-service build; announcements will back off');
+    }
   } catch (err) {
     console.warn('[discovery] Bonjour advertisement unavailable, continuing without it:', err && err.message);
     bonjour = null;
@@ -55,6 +109,7 @@ function advertise({ name, port, id, version }) {
 
   return {
     stop() {
+      if (keepWarm) { clearInterval(keepWarm); keepWarm = null; }
       if (!bonjour) return;
       try {
         // Withdraw the record cleanly (a "goodbye") so clients don't briefly see a dead Host.
