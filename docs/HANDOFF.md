@@ -1137,6 +1137,14 @@ stall the compositor, and the power cut is a coincident suspect. Read it as: no 
 all-day running points at the rule (keep the skip, and look at why); another freeze clears the rule (remove
 the skip) and leaves an unknown cause, which is the watchdog's job.
 
+**Result, 2026-12-09: no freeze in seven days.** With the skip in place the frame ran an all-Glyphoras
+rotation from 2026-12-02 to 2026-12-09 with no recurrence (Matt), against two freezes in the 2.5 days
+the rule was live on the kiosk. The skip stays, now as the kiosk's standing behavior rather than a test
+(§20 2026-12-09), and roadmap C2 is closed. This is strong circumstantial evidence, not a proof: the
+mechanism is still unknown (roadmap E35), and a week without a freeze cannot rule out a rarer cause. The
+watchdog below is therefore a safety net for whatever stalls the screen next, no longer the only answer
+to this freeze.
+
 **The gap it exposed.** Nothing on the frame notices a stuck screen. The kiosk unit restarts Chromium only
 if the process exits, and a hung page does not exit. For an appliance meant to run unattended (and for the
 next owner, who may not know how to SSH in), the frame should recover on its own.
@@ -1192,6 +1200,26 @@ The original software is a standard Android app running in **Waydroid** (a Linea
 ## 20. Build decision log
 
 Living record of decisions taken during the build (newest first). When any of these affect user-facing behavior, the Setup Guide is updated in the same change (§16).
+
+### 2026-12-09: the frame's kiosk does not apply `minAspect` (two screen freezes, then a clean week)
+
+**What happened.** The `minAspect` layout below reached the frame on 2026-11-30. Its screen then froze
+twice in 2.5 days (2026-11-30, 2026-12-02) after 10 days without a freeze: the picture stopped while the
+player, and the display page's own polling, kept running, with no GPU hang, no memory pressure and no
+Chromium crash logged. Restarting the kiosk recovered it. No package on the frame had changed since
+install, which left `minAspect` as the only software change. The evidence, the live snapshot and the
+reasoning are in §17 "Display watchdog".
+
+**What was built.** `display.js` skips the `min-aspect` class on the frame's own kiosk (`onFrameKiosk()`:
+a frame Host, from `/api/display` `role`, viewed from localhost). The rule changed nothing visible on the
+square panel, so the frame looks the same; a Mac, the viewer apps (DisplayCore has its own layout) and a
+phone browsing the frame's `/display` all keep it. Shipped as a test on 2026-12-02 (`d6ebb29`); the frame
+then ran an all-Glyphoras rotation for seven days with no freeze, so the skip is kept.
+
+**What is not known.** Why a flex container and a `dvh`/`dvw` height would stop frames reaching the panel
+(roadmap E35). Until that is understood, treat any new full-stage layout rule as something to check on the
+frame's kiosk before it ships there, and note that the frame still has nothing that recovers a stalled
+screen on its own (roadmap E34).
 
 ### 2026-11-29: *Glyphoras* squares itself on a portrait screen (`minAspect`, a new layout seam)
 

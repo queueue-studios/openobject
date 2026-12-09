@@ -242,11 +242,11 @@ function render(layer, item, onReady) {
     // ratio (Glyphoras on a portrait phone) declares minAspect instead: on a stage at least that wide it
     // fills edge to edge as before; on a narrower one it gets a centered box of that ratio, the full width,
     // with the bare stage above and below (display.css .layer.min-aspect, HANDOFF §6).
-    // Not on the frame's own kiosk (a test, 2026-12-02): its panel is square, so the rule changes nothing
-    // visible there, and skipping it returns the kiosk to exactly the pre-minAspect layout while two
-    // screen freezes that began with this rule's arrival are investigated (roadmap C2, HANDOFF §17
-    // watchdog). The kiosk is the one display that is both on a frame Host and loaded from localhost; a
-    // phone browsing the frame's /display still gets the rule.
+    // Not on the frame's own kiosk: its panel is square, so the rule changes nothing visible there, and
+    // with the rule applied the kiosk's screen froze twice in 2.5 days (frames stopped reaching the panel
+    // while this page kept running); with it skipped, none in a week (HANDOFF §20 2026-12-09; the cause
+    // is not understood, roadmap E35). The kiosk is the one display that is both on a frame Host and
+    // loaded from localhost; a phone browsing the frame's /display still gets the rule.
     else if (item.minAspect && !onFrameKiosk()) {
       layer.classList.add('min-aspect');
       el.style.setProperty('--min-ar', item.minAspect);
