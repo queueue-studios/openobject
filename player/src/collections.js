@@ -928,10 +928,27 @@ const REGISTRY = [
     // thin lines bloom into filled shapes within a couple of seconds, the picture is composed by about ten,
     // and it then creeps very slowly for many minutes. Deterministic from the hash and stepped per drawn
     // frame, so every showing replays the same bloom (a slow screen blooms slower, never differently). No
-    // Animate control and no replay timer (Matt, 2026-12-12). The artist's one interaction is a pointer
-    // drag that smears a particle; hands-on play we leave alone.
+    // Animate control. The artist's one interaction is a pointer drag that smears a particle; hands-on
+    // play we leave alone.
     animateDefault: false,
     animatable: false,
+    // Rebloom (Matt, 2026-12-12, reversing the same day's "no replay timer"): left alone the piece blooms
+    // once and is then nearly a still, so by default it starts over every 20 seconds, cutting from the
+    // composed picture straight back to the opening line drawing and blooming again (SKEUOMORPHS_HOOK).
+    // Ours, not the artist's: the piece itself never restarts. Off leaves it to bloom once per showing. A
+    // timed hands-free cycle like Tiles' shuffle, but owner-set like Glyphoras' Grow On Open.
+    controls: [
+      { key: 'rebloom', type: 'select', label: 'Rebloom', default: '20', options: [
+          { value: 'off', label: 'Off' },
+          { value: '10',  label: 'Every 10 Seconds' },
+          { value: '20',  label: 'Every 20 Seconds' },
+          { value: '30',  label: 'Every 30 Seconds' },
+          { value: '60',  label: 'Every Minute' },
+          { value: '120', label: 'Every 2 Minutes' },
+          { value: '300', label: 'Every 5 Minutes' },
+      ] },
+    ],
+    controlHook: 'skeuomorphs',
     // The canvas is a fixed 3:4 portrait, sized once at load to the window's full height (or full width in
     // a portrait window), drawn at whatever size that is: 1440x1920 on the XXL. The dither cell is
     // floor(height / 1024) pixels, so only multiples of 1024 give the designed 1024-row weave; the frame's
@@ -1479,6 +1496,41 @@ const BOUNCE_HOOK = `
 })();
 </script>`;
 
+// Injected into Galo's Skeuomorphs, before </body>, so it runs right after the artwork's script (which has
+// by then built its particles and taken its first simulation step: the opening line drawing). The piece
+// blooms once and then only creeps, so Rebloom (?oo_rebloom, seconds; 'off' disables; absent means the
+// default 20) starts it over on a wall-clock timer. It does not reload or re-seed anything: it snapshots
+// the simulation as the hook finds it (every particle's position, previous position and velocity, plus
+// the painted pixel buffer) and puts exactly that back each time, so every bloom is the same bloom the
+// page load produced, step for step (verified: the pixel buffer N steps after a restore equals the buffer
+// N steps after load). The artwork's own code is untouched; `world` and `u32` are its top-level bindings,
+// which a same-document classic script can read (the Chromie Squiggle pattern).
+const SKEUOMORPHS_HOOK = `
+<script>
+(function(){
+  var v = new URLSearchParams(location.search).get('oo_rebloom');
+  var secs = v === null ? 20 : parseFloat(v);
+  if (!(secs > 0)) return;
+  var pts = [], snap = [], px;
+  try {
+    world.bodies.forEach(function(b){ b.points.forEach(function(p){ pts.push(p); }); });
+    for (var i = 0; i < pts.length; i++) { var p = pts[i];
+      snap.push([p.pos.x, p.pos.y, p.pos.z, p.oldpos.x, p.oldpos.y, p.oldpos.z, p.vel.x, p.vel.y, p.vel.z]); }
+    px = new Uint32Array(u32);
+  } catch (e) { return; }
+  setInterval(function(){
+    try {
+      for (var i = 0; i < pts.length; i++) { var p = pts[i], s = snap[i];
+        p.pos.x = s[0]; p.pos.y = s[1]; p.pos.z = s[2];
+        p.oldpos.x = s[3]; p.oldpos.y = s[4]; p.oldpos.z = s[5];
+        p.vel.x = s[6]; p.vel.y = s[7]; p.vel.z = s[8];
+        p.grabbed = false; p.grabbable = false; }
+      u32.set(px);
+    } catch (e) {}
+  }, secs * 1000);
+})();
+</script>`;
+
 // Injected into Rich Caldwell's "Tiles": each token is a p5 sketch that slices one 3628^2 aerial photo into
 // a 6x6 grid and, on the artist's click (handleClick), Fisher-Yates shuffles the 36 tiles to new slots with
 // random 90-degree rotations, lerping smoothly. The Display control rides in on ?oochoice:
@@ -1871,6 +1923,7 @@ async function mirrorInto(c, out, sourceUrl) {
   const hook = c && c.stageHook === 'inkfield' ? INKFIELD_HOOK
     : c && c.controlHook === 'bounce' ? BOUNCE_HOOK
     : c && c.controlHook === 'glyphora' ? GLYPHORA_HOOK
+    : c && c.controlHook === 'skeuomorphs' ? SKEUOMORPHS_HOOK
     : c && c.choiceHook === 'tiles' ? TILES_HOOK
     : c && c.choiceHook === 'snow' ? SNOW_HOOK
     : c && c.animateHook === 'bloom' ? BLOOM_HOOK

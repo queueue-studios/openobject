@@ -258,9 +258,10 @@ flower grows from a seed each time it comes up in the rotation, taking about fif
 looks choppy on your display.
 And Galo's *Skeuomorphs* is a painting made of chunky pixels and a woven, textile-like texture: it opens as
 a few thin lines, which push each other apart and fill in into bold shapes within a few seconds, then keep
-drifting almost imperceptibly. It paints itself again each time it comes up in the rotation. It's a tall
-picture, so on a square frame or a widescreen Mac it sits centered with black to either side. There's nothing
-to adjust; it just plays.
+drifting almost imperceptibly. It's a tall picture, so on a square frame or a widescreen Mac it sits centered
+with black to either side. Because nearly all of the movement is in those first seconds, it starts over and
+paints itself again every 20 seconds. Its one setting (in Settings), **Rebloom**, changes how often, from
+every 10 seconds to every 5 minutes, or **Off** to let it paint once each time it comes up in the rotation.
 The supported collections live in the **Settings** tab, under
 **Connected Collections**, where you can hide ones you don't own and, for collections that have something to
 adjust, turn their motion on or off, set sliders like speed or size, or choose a setting like the corner effect, snowfall, a Tiled/Static display, or an aspect ratio. This is new and **curated**: only collections that have been
