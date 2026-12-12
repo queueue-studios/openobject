@@ -905,7 +905,8 @@ const REGISTRY = [
   },
   {
     slug: 'skeuomorphs',
-    artist: 'itsgalo',
+    // Shown as Galo (Matt, 2026-12-12); the token metadata credits "itsgalo", the artist is Galo Canizares.
+    artist: 'Galo',
     // The artist styles the title in capitals (SKEUOMORPHS); the app's collection name is initial caps
     // (Matt, 2026-12-12). Each piece's own title comes from its token metadata ("SKEUOMORPHS #274"), so
     // titleReplace respells it to match ("Skeuomorphs #274"). The title is stored when a piece is added.
