@@ -907,8 +907,10 @@ const REGISTRY = [
     slug: 'skeuomorphs',
     artist: 'itsgalo',
     // The artist styles the title in capitals (SKEUOMORPHS); the app's collection name is initial caps
-    // (Matt, 2026-12-12). Each piece's own title still comes from its token metadata, as for every collection.
+    // (Matt, 2026-12-12). Each piece's own title comes from its token metadata ("SKEUOMORPHS #274"), so
+    // titleReplace respells it to match ("Skeuomorphs #274"). The title is stored when a piece is added.
     name: 'Skeuomorphs',
+    titleReplace: { find: 'SKEUOMORPHS', replace: 'Skeuomorphs' },
     chain: 'Ethereum',
     contract: '0x99a9b7c1116f9ceeb1652de04d5969cce509b069',
     rpc: 'https://ethereum-rpc.publicnode.com',
@@ -1195,7 +1197,12 @@ async function resolveToken(slug, tokenId) {
   if (c.thumbFile) {
     try { image = 'data:image/jpeg;base64,' + fs.readFileSync(path.join(__dirname, '..', 'seed', c.thumbFile)).toString('base64'); } catch { /* keep meta.image */ }
   }
-  return { tokenId: tid, title: meta.name || `${c.name} #${tid}`, sourceUrl, image };
+  // The piece's title is the token's own metadata name. A collection may respell part of it with a
+  // titleReplace { find, replace } (Skeuomorphs: the metadata's "SKEUOMORPHS #274" becomes
+  // "Skeuomorphs #274", Matt 2026-12-12); a name that does not contain `find` is left as it is.
+  let title = meta.name || `${c.name} #${tid}`;
+  if (c.titleReplace && typeof c.titleReplace.find === 'string') title = title.split(c.titleReplace.find).join(c.titleReplace.replace);
+  return { tokenId: tid, title, sourceUrl, image };
 }
 
 // ── Mirror the shared render bundle once, served same-origin (server CSP allows it to run and
