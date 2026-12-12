@@ -256,6 +256,11 @@ It has three settings (in Settings): **Music** starts **On**; **Grow On Open** s
 flower grows from a seed each time it comes up in the rotation, taking about fifteen seconds to bloom
 (turn it off to have it appear already in bloom); and **Quality** starts on **High**, with a lighter **Standard** to try if the motion
 looks choppy on your display.
+And itsgalo's *SKEUOMORPHS* is a painting made of chunky pixels and a woven, textile-like texture: it opens as
+a few thin lines, which push each other apart and fill in into bold shapes within a few seconds, then keep
+drifting almost imperceptibly. It paints itself again each time it comes up in the rotation. It's a tall
+picture, so on a square frame or a widescreen Mac it sits centered with black to either side. There's nothing
+to adjust; it just plays.
 The supported collections live in the **Settings** tab, under
 **Connected Collections**, where you can hide ones you don't own and, for collections that have something to
 adjust, turn their motion on or off, set sliders like speed or size, or choose a setting like the corner effect, snowfall, a Tiled/Static display, or an aspect ratio. This is new and **curated**: only collections that have been

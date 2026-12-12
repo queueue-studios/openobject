@@ -95,6 +95,7 @@ when the check is done or when the build carrying it ships.
 | iPad and iPhone | *Glyphoras* plays from the Host and from the local copy (WebKit, WebGL2), with **Music** audible when Sound is On and silent when Off | 2026-11-20, this change |
 | Mac (built-in display) | *Glyphoras*: **Music** is heard unattended, with no click | 2026-11-20, this change |
 | iPhone and iPad | *Glyphoras* in portrait (needs the next iOS build): a centered full-width square with the whole flower in view, and no visible edge where the square meets the black above and below on the OLED screen; landscape still fills the screen. HANDOFF §20 2026-11-29 | 2026-11-29, this change |
+| XXL frame | *SKEUOMORPHS* (a 1440×1920 WebGL canvas, a small particle simulation): it sits centered with black either side, the opening bloom plays at a natural pace (a couple of seconds from lines to shapes), and the 1-pixel dither reads as an even weave on the panel. HANDOFF §20 2026-12-12 | 2026-12-12, this change |
 | XXL frame | *The Wait* (seven stacked 1920×1080 canvases, about 300 walker frames decoded at load, a 24 fps crowd): it comes up out of black with no white loading screen, how long the black lasts before the scene, and whether the crowd walks smoothly. Also **Fit** and **Fill** on the square panel. HANDOFF §20 2026-11-20 | 2026-11-20, this change |
 | iPad and iPhone | *The Wait* plays from the Host and from the local copy (WebKit; one 9.7MB page) | 2026-11-20, this change |
 

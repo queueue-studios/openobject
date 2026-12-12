@@ -904,6 +904,45 @@ const REGISTRY = [
     thumbFile: 'the-wait/thumb.jpg',
   },
   {
+    slug: 'skeuomorphs',
+    artist: 'itsgalo',
+    name: 'SKEUOMORPHS',
+    chain: 'Ethereum',
+    contract: '0x99a9b7c1116f9ceeb1652de04d5969cce509b069',
+    rpc: 'https://ethereum-rpc.publicnode.com',
+    // Art Blocks project 422 on the platform's current shared Core contract (the Vortex situation on the
+    // next Core along: many unrelated projects under one address), so requireProject pins resolution to
+    // SKEUOMORPHS; any token of the series resolves (the owner enters their Token ID; the Pendulum lesson),
+    // any other id on this contract is rejected. Each token's generator HTML inlines its own hash, so each
+    // mirrors its own bundle (perToken, like the squiggle).
+    perToken: true,
+    requireProject: '422',
+    // One self-contained page: plain WebGL, no libraries, no network, no sound, so nothing to localize. A
+    // 192x256 particle simulation (linked "gestures" that shove each other apart and leave their paths on
+    // the canvas) is dithered by a shader into the token's 10-colour palette. It SELF-ANIMATES from load:
+    // thin lines bloom into filled shapes within a couple of seconds, the picture is composed by about ten,
+    // and it then creeps very slowly for many minutes. Deterministic from the hash and stepped per drawn
+    // frame, so every showing replays the same bloom (a slow screen blooms slower, never differently). No
+    // Animate control and no replay timer (Matt, 2026-12-12). The artist's one interaction is a pointer
+    // drag that smears a particle; hands-on play we leave alone.
+    animateDefault: false,
+    animatable: false,
+    // The canvas is a fixed 3:4 portrait, sized once at load to the window's full height (or full width in
+    // a portrait window), drawn at whatever size that is: 1440x1920 on the XXL. The dither cell is
+    // floor(height / 1024) pixels, so only multiples of 1024 give the designed 1024-row weave; the frame's
+    // 1920 gets 1-pixel cells, the artist's own result on any 1920 screen, left native (Matt, 2026-12-12:
+    // resampling the dither would look worse). Declaring the aspect sizes the iframe to the piece, so the
+    // bare black stage letterboxes it either side.
+    aspect: '3 / 4',
+    // The page paints its surround in a palette colour and gives the canvas a 30px glow in another. Matt
+    // chose black bars over the artist's surround (2026-12-12). The 3:4 iframe already leaves no surround
+    // to see; this head <style> covers the sub-pixel sliver a rounded iframe size can leave, and beats the
+    // page's inline styles with !important. CSS only; the artwork's script is untouched.
+    htmlReplace: [
+      { find: '</head>', replace: '<style id="oo-stage">html,body{background:#000!important;overflow:hidden}canvas{box-shadow:none!important}</style>\n</head>' },
+    ],
+  },
+  {
     slug: 'bouncing-openobject-logo',
     artist: 'OpenObject',
     name: 'Bouncing OpenObject Logo',
