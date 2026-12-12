@@ -906,7 +906,9 @@ const REGISTRY = [
   {
     slug: 'skeuomorphs',
     artist: 'itsgalo',
-    name: 'SKEUOMORPHS',
+    // The artist styles the title in capitals (SKEUOMORPHS); the app's collection name is initial caps
+    // (Matt, 2026-12-12). Each piece's own title still comes from its token metadata, as for every collection.
+    name: 'Skeuomorphs',
     chain: 'Ethereum',
     contract: '0x99a9b7c1116f9ceeb1652de04d5969cce509b069',
     rpc: 'https://ethereum-rpc.publicnode.com',

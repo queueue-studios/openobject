@@ -1209,10 +1209,12 @@ The twenty-third collection (§8): *SKEUOMORPHS* by itsgalo (Galo Canizares), Ar
 
 **Matt's calls (2026-12-12).** Support the whole series. Black bars either side, not the artist's surround (the page paints itself a palette colour, `#765BA6` on #274, and gives the canvas a 30px glow in another, `#D1515E`). Native resolution on the frame, 1440×1920: it is what the artist's own code does on any 1920 screen, and resampling the dither would look worse. No replay timer: in a rotation it blooms each time it comes up; pinned, it blooms once and then is nearly a still.
 
+**Name in the app.** The artist styles the title in capitals, *SKEUOMORPHS*; the collection's name in the app and the Setup Guide is initial caps, **Skeuomorphs** (Matt, 2026-12-12). A piece's own title on its card still comes from the token's metadata ("SKEUOMORPHS #274"), as for every collection.
+
 **What was built.** One registry entry in `collections.js`, `skeuomorphs`, entirely from existing seams: `perToken`, `requireProject: '422'`, `animatable: false`, `aspect: '3 / 4'`, and one CSS-only `htmlReplace` (a head `<style>`: page background black, canvas glow off, no overflow). The 3:4 iframe already leaves no surround to see; the style covers the sub-pixel sliver a rounded iframe size can leave. The artwork's script is untouched. No hook, no controls, nothing localized.
 
 **Checked.** On a test player (`OO_NO_MDNS=1`):
-- Tokens 422000274 and 422000000 resolved and added; an id from another project on the contract (421000000) is refused ("isn't a SKEUOMORPHS"). Each bundle is one `index.html`, identical to the generator's page except the added `<style>`.
+- Tokens 422000274 and 422000000 resolved and added; an id from another project on the contract (421000000) is refused ("isn't a Skeuomorphs"). Each bundle is one `index.html`, identical to the generator's page except the added `<style>`.
 - On `/display` at 1920×1920 (Chromium): the iframe is 1440×1920 at x=240, the canvas 1440×1920 inside it with no scroll overflow, the page background computes to black and the canvas box-shadow to none; pixels read back from the WebGL canvas are palette colours. At 1920×1080 the piece sits centered, full height, black either side. No console errors.
 - The thumbnail is Art Blocks' official 1800×2400 PNG, a picture of the piece, shown letterboxed on the square card.
 - No frame-rate number was taken on the frame (ROADMAP pending row). The cost is small (about 400 particles and one full-screen shader pass), so it is expected to be smooth.
