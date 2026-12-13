@@ -1220,7 +1220,9 @@ The twenty-third collection (§8): *SKEUOMORPHS* by itsgalo (Galo Canizares), Ar
 - On `/display` at 1920×1920 (Chromium): the iframe is 1440×1920 at x=240, the canvas 1440×1920 inside it with no scroll overflow, the page background computes to black and the canvas box-shadow to none; pixels read back from the WebGL canvas are palette colours. At 1920×1080 the piece sits centered, full height, black either side. No console errors.
 - The thumbnail is Art Blocks' official 1800×2400 PNG, a picture of the piece, shown letterboxed on the square card.
 - Rebloom: with rAF held and the piece's own `render()` called by hand, the pixel buffer 599 steps after a restore is identical to the buffer 599 steps after load, the restore returns the buffer to its load state, and Off never restores. Settings shows the **Rebloom** select at "Every 20 Seconds" and `/display` opens the piece with `?oo_rebloom=20`.
-- No frame-rate number was taken on the frame (ROADMAP pending row). The cost is small (about 400 particles and one full-screen shader pass), so it is expected to be smooth.
+- No frame-rate number was taken on the frame. The cost is small (about 400 particles and one full-screen shader pass), so it is expected to be smooth.
+
+**Seen on the XXL (Matt, 2026-12-12).** After the frame took the update: the piece sits centered with black either side, the bloom plays at a natural pace, the fine dither shows as an even texture with no banding or ripples, and Rebloom restarts it every 20 seconds. The roadmap's device-check row is cleared.
 
 ### 2026-12-09: mDNS keep-warm: the player re-announces itself every minute (a router with amnesia hid the frame)
 
