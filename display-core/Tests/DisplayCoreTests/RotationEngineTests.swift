@@ -30,6 +30,75 @@ import Foundation
         #expect(e.durationMs == 30_000)
     }
 
+    // MARK: Previous (the iOS swipe right, §20)
+
+    @Test func previousInSequenceStepsBackAndWraps() {
+        let e = RotationEngine()
+        e.apply(libraryResponse([item("a"), item("b"), item("c")]))
+        e.previous(); #expect(playingID(e) == "c")   // first wraps to last
+        e.previous(); #expect(playingID(e) == "b")
+        e.advance();  #expect(playingID(e) == "c")   // and forward again is plain position
+        e.advance();  #expect(playingID(e) == "a")
+    }
+
+    @Test func previousInShuffleRetracesThenAdvanceWalksForward() {
+        let e = RotationEngine(rng: SeededRNG(seed: 7))
+        let ids = ["a", "b", "c", "d", "e", "f"]
+        e.apply(libraryResponse(ids.map { item($0) }, mode: .shuffle))
+        var shown = [playingID(e)!]
+        for _ in 0..<4 { e.advance(); shown.append(playingID(e)!) }
+
+        e.previous(); #expect(playingID(e) == shown[3])
+        e.previous(); #expect(playingID(e) == shown[2])
+        e.advance();  #expect(playingID(e) == shown[3])   // forward retraces, it does not draw anew
+        e.advance();  #expect(playingID(e) == shown[4])
+        e.advance()                                         // past the end: a fresh draw from the pass
+        #expect(!shown.contains(playingID(e)!))             // six pieces, five shown: the sixth
+    }
+
+    @Test func previousInShuffleStopsAtTheFirstPieceShown() {
+        let e = RotationEngine(rng: SeededRNG(seed: 3))
+        e.apply(libraryResponse(["a", "b", "c"].map { item($0) }, mode: .shuffle))
+        let first = playingID(e)
+        e.previous()
+        #expect(playingID(e) == first)               // nothing earlier to return to
+        e.advance(); e.previous()
+        #expect(playingID(e) == first)
+        e.previous()
+        #expect(playingID(e) == first)
+    }
+
+    @Test func previousInShufflePassesOverPiecesThatLeft() {
+        let e = RotationEngine(rng: SeededRNG(seed: 11))
+        let ids = ["a", "b", "c", "d"]
+        e.apply(libraryResponse(ids.map { item($0) }, mode: .shuffle))
+        var shown = [playingID(e)!]
+        for _ in 0..<2 { e.advance(); shown.append(playingID(e)!) }
+        // The middle piece leaves the rotation; stepping back lands on the one before it.
+        e.apply(libraryResponse(ids.filter { $0 != shown[1] }.map { item($0) }, mode: .shuffle))
+        #expect(playingID(e) == shown[2])
+        e.previous()
+        #expect(playingID(e) == shown[0])
+    }
+
+    @Test func previousIgnoredForLonePinnedAndAsleep() {
+        let lone = RotationEngine()
+        lone.apply(libraryResponse([item("solo")]))
+        lone.previous(); #expect(playingID(lone) == "solo")
+
+        let pinned = RotationEngine()
+        pinned.apply(libraryResponse([item("a"), item("b"), item("c")], pinnedId: "b"))
+        pinned.previous(); #expect(playingID(pinned) == "b")
+
+        let asleep = RotationEngine()
+        asleep.apply(libraryResponse([item("a"), item("b")]))
+        asleep.apply(libraryResponse([item("a"), item("b")], asleep: true))
+        asleep.previous(); #expect(asleep.screen == .sleeping)
+
+        let idle = RotationEngine()
+        idle.previous(); #expect(idle.screen == .idle)
+    }
+
     // MARK: Capability filter (§2, §6)
 
     @Test func skipsConnectedSvgAndWebm() {

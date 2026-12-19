@@ -1201,6 +1201,19 @@ The original software is a standard Android app running in **Waydroid** (a Linea
 
 Living record of decisions taken during the build (newest first). When any of these affect user-facing behavior, the Setup Guide is updated in the same change (§16).
 
+### 2026-12-19: Swipe through the rotation by hand on iPhone and iPad (unannounced)
+
+On the iOS app's art stage a swipe left shows the next piece and a swipe right the one before. Matt asked for a way to step through the art by touch without adding a control panel or any navigation, and for it to stay unannounced: there is no hint on screen, no setting, and **by his decision it is recorded here only, not in the Setup Guide, the site or release notes** (an exception to §16, the same footing as the Retro Arcade).
+
+- **Why a swipe and not a tap.** A tap on the art already reveals the Hosts control and the local copy's status line. That stays exactly as it was. Matt first asked for next only, then added the other direction because a one-way swipe is the less standard design.
+- **Timing.** The piece arrived at gets a full duration of its own; the timed rotation then carries on from there. Nothing about the Host or any other Display changes: each Display has always run its own rotation clock.
+- **When it works.** Whenever a piece is playing, with the Host live or on the local copy. A lone or pinned piece, the idle screen, the sleep screen and the Retro Arcade ignore it.
+- **Sequence.** Next and previous step by position in the set order and wrap at both ends.
+- **Shuffle.** Previous retraces what was actually shown, most recent first, and stops at the first piece shown since the rotation started. Stepping forward again walks the same pieces before drawing anything new from the pass, as back and forward do in a browser. Pieces that have since left the rotation are passed over.
+- **The gesture.** A mostly horizontal drag of at least 50 points (`abs(dx) > 1.5 * abs(dy)`), so a stray touch or a diagonal brush never skips a piece. The transition is the normal crossfade.
+
+**Where it lives.** `RotationEngine` gained `previous()` and a history of the last 50 piece ids (in memory only, cleared on idle and sleep); `advance()` consults it only in Shuffle and only after a step back, so a rotation nobody swipes behaves exactly as before. `RotationPlayer` gained `skipForward()` and `skipBack()`, which do nothing unless a piece is playing. The gesture sits on the existing full-stage touch layer in `ipad-app/Sources/ArtStageView.swift`. The tvOS app shares the engine but calls none of this.
+
 ### 2026-12-12: Connected Collection added, itsgalo's *SKEUOMORPHS* (a dithered particle painting, support for the whole series)
 
 The twenty-third collection (§8): *SKEUOMORPHS* by itsgalo (Galo Canizares), Art Blocks project 422 on the platform's current shared Core contract (`0x99a9b7c1116f9ceeb1652de04d5969cce509b069`, a contract new to the registry). Matt brought token 422000274 from its Art Blocks page and asked first how the piece works, what view options exist, whether the aspect is fixed and what the maximum size is.

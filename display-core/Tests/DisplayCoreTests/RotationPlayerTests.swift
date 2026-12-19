@@ -51,6 +51,38 @@ import Foundation
         player.stop()
     }
 
+    // The iOS swipes (§20): each moves at once, and the piece arrived at gets a full duration of its own.
+    @Test func skipForwardAndBackMoveAtOnceAndRestartTheTimer() async throws {
+        let resp = response(["1", "2", "3"], durationMs: 400)
+        let player = RotationPlayer(fetch: { _ in resp }, pollInterval: .seconds(100))
+        player.start(host: try host())
+        await waitUntil { playingID(player) == "1" }
+
+        player.skipForward(); #expect(playingID(player) == "2")
+        player.skipBack();    #expect(playingID(player) == "1")
+        player.skipBack();    #expect(playingID(player) == "3")   // Sequence wraps
+
+        // Most of a duration passes, then a swipe: the new piece must outlast what was left of the old turn.
+        try? await Task.sleep(for: .milliseconds(300))
+        player.skipForward(); #expect(playingID(player) == "1")
+        try? await Task.sleep(for: .milliseconds(250))
+        #expect(playingID(player) == "1")                         // still on its own fresh 400 ms
+        await waitUntil { playingID(player) == "2" }
+        #expect(playingID(player) == "2")                         // and the timed rotation carries on
+        player.stop()
+    }
+
+    @Test func skipsIgnoredWhileAsleep() async throws {
+        let resp = DisplayResponse(items: ["1", "2"].map(still), durationMs: 100_000, mode: .sequence,
+                                   pinnedId: nil, asleep: true, source: .library)
+        let player = RotationPlayer(fetch: { _ in resp }, pollInterval: .seconds(100))
+        player.start(host: try host())
+        await waitUntil { player.screen == .sleeping }
+        player.skipForward(); player.skipBack()
+        #expect(player.screen == .sleeping)
+        player.stop()
+    }
+
     @Test func lonePieceHoldsForever() async throws {
         let resp = response(["solo"], durationMs: 30)
         let player = RotationPlayer(fetch: { _ in resp }, pollInterval: .seconds(100))

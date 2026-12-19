@@ -46,6 +46,12 @@ public final class RotationEngine {
     private var isSleeping = false
     private var shuffleBag: [Int] = []           // remaining indices in this Shuffle pass
     private var itemsListSig = ""                // renderable ids; the bag resets only when this changes
+    // What was shown, oldest first, for `previous()` in Shuffle (Sequence steps by position and needs none).
+    // `historyCursor` is where the current piece sits in it: below the end means the viewer stepped back,
+    // and `advance()` walks forward through the same pieces before drawing new ones.
+    private var history: [String] = []
+    private var historyCursor = -1
+    private static let historyLimit = 50
 
     private let filter: CapabilityFilter
     private var rng: any RandomNumberGenerator
@@ -107,9 +113,44 @@ public final class RotationEngine {
     /// lone piece is a no-op (the next pick is the same piece).
     public func advance() {
         guard !renderable.isEmpty else { showIdle(); return }
+        // Shuffle, after stepping back: retrace forward before drawing anything new. Pieces that have left
+        // the rotation since are passed over.
+        if mode == .shuffle {
+            while historyCursor < history.count - 1 {
+                historyCursor += 1
+                let id = history[historyCursor]
+                if id != currentID, let item = renderable.first(where: { $0.id == id }) {
+                    show(item, record: false)
+                    return
+                }
+            }
+        }
         pos = pickNext()
         let item = renderable[pos]
         if item.id != currentID { show(item) }
+    }
+
+    /// Step back to the piece before this one (the iOS app's swipe right, HANDOFF §20). Sequence goes one
+    /// position back in the set order, wrapping from first to last. Shuffle retraces what was actually
+    /// shown, most recent first, and does nothing once there is no earlier piece to return to. A lone or
+    /// pinned piece, the idle screen and the sleep screen all ignore it. No timed driver calls this.
+    public func previous() {
+        guard started, !isSleeping, renderable.count > 1 else { return }
+        if mode == .shuffle {
+            var c = historyCursor
+            while c > 0 {
+                c -= 1
+                let id = history[c]
+                if id != currentID, let item = renderable.first(where: { $0.id == id }) {
+                    historyCursor = c
+                    show(item, record: false)
+                    return
+                }
+            }
+            return
+        }
+        let n = renderable.count
+        show(renderable[((pos < 0 ? 0 : pos) - 1 + n) % n])
     }
 
     // MARK: - Internals
@@ -130,7 +171,15 @@ public final class RotationEngine {
         return (pos + 1) % n                               // sequence
     }
 
-    private func show(_ item: DisplayItem) {
+    // `record` is false only for a step along the history, which moves the cursor and adds nothing.
+    private func show(_ item: DisplayItem, record: Bool = true) {
+        if record, history.last != item.id || historyCursor != history.count - 1 {
+            // A fresh pick made after stepping back drops the pieces ahead of the cursor, as a browser does.
+            if historyCursor < history.count - 1 { history.removeSubrange((historyCursor + 1)...) }
+            if history.last != item.id { history.append(item.id) }
+            if history.count > Self.historyLimit { history.removeFirst(history.count - Self.historyLimit) }
+            historyCursor = history.count - 1
+        }
         pos = renderable.firstIndex { $0.id == item.id } ?? pos
         currentID = item.id
         currentSig = sig(item)
@@ -149,6 +198,8 @@ public final class RotationEngine {
         currentID = nil
         currentSig = nil
         shuffleBag = []
+        history = []
+        historyCursor = -1
     }
 
     // What determines how a renderable piece looks: a change here (e.g. a live Fit flip) re-renders it

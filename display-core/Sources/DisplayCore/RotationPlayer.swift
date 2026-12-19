@@ -172,6 +172,21 @@ public final class RotationPlayer {
         reconcile()
     }
 
+    /// The viewer asked for the next piece (the iOS app's swipe left, HANDOFF §20). Only while a piece is
+    /// playing: the idle and sleep screens ignore it. The piece arrived at gets its full duration.
+    public func skipForward() {
+        guard case .playing = screen else { return }
+        advanceNow()
+    }
+
+    /// The viewer asked for the piece before this one (the iOS app's swipe right, HANDOFF §20); see
+    /// `RotationEngine.previous()` for what "before" means in each order. Same timing as `skipForward`.
+    public func skipBack() {
+        guard case .playing = screen else { return }
+        engine.previous()
+        reconcile()
+    }
+
     // A response as it should play while the Host is not answering, per the app's options: awake if the
     // device wakes a gone Host, and without Connected pieces if it drops them. tvOS sets neither, so this
     // is the identity there.

@@ -18,6 +18,9 @@ import DisplayUI
 // controls (§17, E26): it gains a chevron, and a tap drops a small panel beneath it with Order (Sequence /
 // Shuffle) and Every (the duration). They exist only in that state; when the frame is live nothing new shows,
 // which by itself says where settings normally live.
+//
+// A swipe across the art steps through the rotation by hand: left for the next piece, right for the one
+// before (§20). It is unannounced and adds nothing to the overlay.
 struct ArtStageView: View {
     let player: RotationPlayer
     let host: Host
@@ -54,6 +57,15 @@ struct ArtStageView: View {
                 .onTapGesture {
                     withAnimation(.easeInOut(duration: 0.2)) { showControls.toggle() }
                 }
+                // Swipe left for the next piece, right for the one before (HANDOFF §20). Unannounced: no hint,
+                // no control. The piece arrived at gets its full duration; a lone or pinned piece, the idle
+                // and sleep screens, and the arcade all ignore it. A mostly horizontal drag only, so a stray
+                // touch or a diagonal brush never skips a piece, and the tap above is untouched.
+                .gesture(DragGesture(minimumDistance: 30).onEnded { value in
+                    let dx = value.translation.width, dy = value.translation.height
+                    guard !player.hostArcade, abs(dx) >= 50, abs(dx) > abs(dy) * 1.5 else { return }
+                    if dx < 0 { player.skipForward() } else { player.skipBack() }
+                })
 
             // The revealed controls: a deliberate tap on Hosts returns to the picker; the capsule opposite it is
             // the local copy's status. The root ignores the safe area so the art runs edge to edge, which also
