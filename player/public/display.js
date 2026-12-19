@@ -76,6 +76,7 @@ let timer = null;
 let started = false;
 let lastShowAt = 0; // when the last crossfade began — guards the hidden-layer cleanup against a live fade
 let pendingLayer = -1; // layer holding a render that has not revealed yet — never free it (see freeHiddenLayer)
+let showSeq = 0; // counts show() calls and idle resets, so a superseded piece's late reveal can tell it is stale
 let shuffleQueue = [];
 let itemsListSig = ''; // ids of the current items in order; the shuffle bag resets only when this changes
 let sleeping = false; // Sleep Hours / manual Blank: showing the dimmed mark (HANDOFF §13)
@@ -145,9 +146,42 @@ function pickNext() {
 // piece that never paints falls back to the cap, so the worst case is the old behavior a few seconds
 // later, never a stuck screen.
 const PAINT_WAIT_MS = 12000; // cap on holding the outgoing piece; the artwork's own 30s backstop still applies
+// A bundle that could not be fetched at all (the player restarting for a Software Update, in the second
+// or two before it answers again) still fires `load`: the browser loads its own error page into the
+// iframe, a white page with a small icon. That page is cross-origin, so it is the one case where the
+// mirror cannot be read, and it used to be revealed like a slow piece and sit on the panel for the
+// piece's whole turn (seen on the frame, 2026-12-19). It is now treated as a failed load: the iframe is
+// kept invisible, so the outgoing piece holds (or, past the 30s backstop, the bare black stage shows,
+// never the white page), and every LOAD_RETRY_MS the bundle is asked for again until the player answers
+// or the rotation moves on and the iframe is dropped. The retry swaps in a FRESH iframe once a plain
+// request for the bundle succeeds: setting src again on the iframe that landed on the error page did
+// not bring the piece back in testing, and asking first means the error page is never loaded twice.
+const LOAD_RETRY_MS = 2000;
+function loadFailed(el) {
+  try { return !el.contentWindow || !el.contentWindow.document; } catch { return true; }
+}
 function waitForPaint(el, onReady) {
   const done = once(onReady);
+  let polling = false;
   el.addEventListener('load', () => {
+    if (loadFailed(el)) {
+      el.style.visibility = 'hidden';
+      const retry = () => {
+        if (!el.isConnected) return;                       // the rotation moved on: nothing to retry
+        fetch(el.src, { method: 'HEAD', cache: 'no-store' }).then((r) => {
+          if (!r.ok) throw new Error('not ready');
+          if (!el.isConnected) return;
+          const fresh = el.cloneNode(false);               // same src, sandbox and sizing
+          fresh.style.visibility = '';
+          waitForPaint(fresh, done);
+          el.replaceWith(fresh);
+        }).catch(() => setTimeout(retry, LOAD_RETRY_MS));
+      };
+      setTimeout(retry, LOAD_RETRY_MS);
+      return;
+    }
+    if (polling) return;
+    polling = true;
     const t0 = Date.now();
     const iv = setInterval(() => {
       // A hidden page (a background tab on a computer, never the kiosk) suspends requestAnimationFrame,
@@ -172,7 +206,7 @@ function waitForPaint(el, onReady) {
       } catch { ready = true; }         // can't inspect it: reveal rather than stall the rotation
       if (ready || Date.now() - t0 > PAINT_WAIT_MS) { clearInterval(iv); done(); }
     }, 50);
-  }, { once: true });
+  });
 }
 
 function render(layer, item, onReady) {
@@ -305,7 +339,12 @@ function show(item) {
   currentSig = sig(item);
   const back = 1 - front;
   pendingLayer = back;                  // in flight until reveal: off limits to freeHiddenLayer
+  // A reveal belongs to one show(). If a later show() (or the idle screen) has replaced this piece
+  // before it revealed, its late reveal (the 30s backstop, for a piece that never loaded) must do
+  // nothing: flipping the layers then would hide the piece that is actually on screen.
+  const mine = ++showSeq;
   const reveal = once(() => {
+    if (mine !== showSeq) return;
     pendingLayer = -1;                  // it is on screen now, so the usual cleanup rules apply again
     layers[back].classList.add('show');
     layers[front].classList.remove('show');
@@ -354,6 +393,7 @@ function showIdle() {
   currentId = null;
   currentSig = null;
   shuffleQueue = [];
+  showSeq++;                     // a piece still loading must not reveal itself over the idle screen
   layers.forEach((l) => { l.classList.remove('show'); l.replaceChildren(); });
   idle.classList.remove('hidden');
 }

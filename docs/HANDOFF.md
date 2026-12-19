@@ -1201,6 +1201,19 @@ The original software is a standard Android app running in **Waydroid** (a Linea
 
 Living record of decisions taken during the build (newest first). When any of these affect user-facing behavior, the Setup Guide is updated in the same change (§16).
 
+### 2026-12-19: A Connected piece that fails to load is retried, never revealed (the white screen after an update)
+
+**What Matt saw.** Applying the 1.13.0 update on the frame turned the panel white with a small file icon in the middle for about half a minute, then the art came back by itself.
+
+**Why.** A Software Update restarts the player, and for a second or two nothing on the frame answers web requests. The kiosk's Chromium keeps running through that. If the rotation moves to a Connected piece in the gap, the piece's iframe cannot fetch its bundle and Chromium loads its own error page into it. The iframe still fires `load`, the error page is cross-origin so `waitForPaint` could not inspect it, and the "can't inspect it: reveal rather than stall" branch crossfaded the error page onto the panel for the piece's whole turn. The display page itself never reloaded (its files had not changed), and the frame's logs were not read, so this is the mechanism the code supports and a local reproduction matched, not a capture from the frame.
+
+**The fix (`player/public/display.js`).**
+- A load whose document cannot be read is a failed load. The iframe is kept invisible, so the outgoing piece holds, and every 2 s the bundle is requested with a plain `HEAD`. When the player answers, a fresh iframe replaces the failed one and reveals on its first painted frame as usual.
+- If the player stays down past the existing 30 s backstop, the stage shows bare black, never the white page, and the retries continue until the rotation drops the piece.
+- A reveal now belongs to one `show()`: a piece that was replaced before it revealed (or cleared by the idle screen) does nothing when its backstop fires late. Without this, the retry path could blank the stage, because a failed piece's reveal now waits instead of firing at once.
+
+**Verified** in a browser against a local player with a still and the sample Connected piece, 12 s duration: player stopped during the still, the still held through the Connected piece's failed load, the piece appeared about ten seconds after the stop once the player was back, and the rotation ran on normally past the old backstop time. Not yet seen on the frame. **Setup Guide unchanged** (a fault removed, nothing to explain).
+
 ### 2026-12-19: Swipe through the rotation by hand on iPhone and iPad (unannounced)
 
 On the iOS app's art stage a swipe left shows the next piece and a swipe right the one before. Matt asked for a way to step through the art by touch without adding a control panel or any navigation, and for it to stay unannounced: there is no hint on screen, no setting, and **by his decision it is recorded here only, not in the Setup Guide, the site or release notes** (an exception to §16, the same footing as the Retro Arcade).
