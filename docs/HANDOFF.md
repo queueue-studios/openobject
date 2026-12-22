@@ -1201,6 +1201,16 @@ The original software is a standard Android app running in **Waydroid** (a Linea
 
 Living record of decisions taken during the build (newest first). When any of these affect user-facing behavior, the Setup Guide is updated in the same change (§16).
 
+### 2026-12-22: The Apple TV, iPhone and iPad picker dropped a Host it had just reached (interface-scoped address)
+
+**What Matt saw.** The frame was up and reachable in Safari, and the Apple TV app opened to its "Add art at 192..." screen, but the Host picker listed only the Demo Gallery. Force-quitting changed nothing.
+
+**Cause.** The network was fine: on the wire the Apple TV asked and the frame answered every time. The picker resolves a discovered Host by opening a connection and reading back its address, and the system can report that address with its interface attached (`192.168.1.176%en0`; reproduced on macOS 27.3). That is not a legal URL host, so `Host.fromBonjour` returned nil and the Host was discarded in silence on every retry. A remembered Host kept working because its saved address never passes through discovery.
+
+**Fix.** `HostDiscovery.hostString` in `display-core` builds the IPv4 address from its raw bytes, so no interface suffix can appear. A unit test covers it. The Mac app has its own resolver, which already trimmed the suffix, and needed no change. The fix reaches an Apple TV, iPhone or iPad only with the next app release.
+
+**Not the same thing.** "Add art at ..." was correct: that rotation held only Connected pieces, which tvOS skips. And on a Mac with both Ethernet and Wi-Fi, the live discovery tests can still fail when the Wi-Fi path to the frame is down (the 2026-12-09 router fault); that is the network, not this bug.
+
 ### 2026-12-19: A Connected piece that fails to load is retried, never revealed (the white screen after an update)
 
 **What Matt saw.** Applying the 1.13.0 update on the frame turned the panel white with a small file icon in the middle for about half a minute, then the art came back by itself.

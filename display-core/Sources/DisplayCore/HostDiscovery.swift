@@ -208,9 +208,13 @@ public final class HostDiscovery {
         }
     }
 
-    private nonisolated static func hostString(_ host: NWEndpoint.Host) -> String {
+    nonisolated static func hostString(_ host: NWEndpoint.Host) -> String {
         switch host {
-        case .ipv4(let address): return address.debugDescription      // dotted quad, e.g. 192.168.1.42
+        case .ipv4(let address):
+            // From the raw bytes, never the description: newer systems describe a Bonjour-resolved
+            // address with its interface attached ("192.168.1.42%en0"), which is not a legal URL host,
+            // so `fromBonjour` returned nil and a perfectly reachable Host never reached the picker.
+            return address.rawValue.map { String($0) }.joined(separator: ".")
         case .ipv6(let address): return "[\(address.debugDescription)]"
         case .name(let name, _): return name                          // e.g. openobject.local
         @unknown default: return ""

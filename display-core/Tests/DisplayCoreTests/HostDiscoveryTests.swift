@@ -1,5 +1,6 @@
 import Testing
 import Foundation
+import Network
 @testable import DisplayCore
 
 // Unit tests for the pure part of discovery: turning a discovered service's TXT + resolved address
@@ -36,5 +37,17 @@ import Foundation
         #expect(host?.name == "MyMac")
         #expect(host?.id == "http://10.0.0.9:3000")
         #expect(host?.version == nil)
+    }
+
+    // Regression (2026-12-22): a Bonjour-resolved IPv4 address can arrive carrying its interface
+    // ("192.168.1.176%en0"). Put in a URL verbatim that is not a legal host, so the Host was dropped
+    // and the picker stayed empty although the frame had answered.
+    @Test func interfaceScopedIPv4StillFormsAHost() throws {
+        let scoped = try #require(IPv4Address("192.168.1.176%lo0"))
+        let address = HostDiscovery.hostString(.ipv4(scoped))
+        #expect(address == "192.168.1.176")
+        let host = Host.fromBonjour(serviceName: "svc", txt: ["id": "x", "name": "Frame"],
+                                    host: address, port: 80)
+        #expect(host?.baseURL.absoluteString == "http://192.168.1.176")
     }
 }
