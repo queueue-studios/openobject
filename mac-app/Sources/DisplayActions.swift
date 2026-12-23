@@ -40,6 +40,10 @@ final class DisplayActions: ObservableObject {
 
     // Bring this app's control window to the front — e.g. from inside the full-screen display.
     func showControls() {
+        // The Dock icon is away while the display is up (AppDelegate.syncDockPresence). Bring it back
+        // BEFORE activating: an app that turns regular after it is already active can be left without
+        // its menu bar until the next switch.
+        NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         NSApp.windows.first(where: { $0.canBecomeMain })?.makeKeyAndOrderFront(nil)
     }

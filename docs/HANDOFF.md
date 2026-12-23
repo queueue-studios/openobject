@@ -1201,6 +1201,28 @@ The original software is a standard Android app running in **Waydroid** (a Linea
 
 Living record of decisions taken during the build (newest first). When any of these affect user-facing behavior, the Setup Guide is updated in the same change (§16).
 
+### 2026-12-23: The Mac app leaves the Dock while the display is up, so its menu-bar icon works there
+
+**What Matt saw.** With the full-screen display showing, the menu bar slid down but clicking the OpenObject icon opened nothing; on the desktop it worked. That icon is the display's remote, the one control reachable from inside the display, so Return to Display, Show OpenObject and Stop Display were all out of reach.
+
+**Cause: macOS, not Chrome and not a change of ours.** On macOS 27.3 a menu-bar item's menu is not put on screen inside ANOTHER app's full-screen Space when the app that owns the item has a Dock icon. The menu's window is created at the right place and flagged not on screen. Reproduced with TextEdit in full screen (OpenObject's icon highlights, nothing opens; Bluetooth's menu opens), then with stand-in programs in that same Space:
+
+| Stand-in | Menu appears? |
+|---|---|
+| AppKit item and menu, app with a Dock icon, with or without a window | No |
+| The same, app with no Dock icon | Yes |
+| App with a Dock icon that switches to no Dock icon while running | Yes |
+| App with a Dock icon showing its own all-Spaces panel in place of a menu | Yes |
+| App with a Dock icon popping a native menu up from such a panel | No |
+
+Whether an older macOS behaved differently was not tested; the remote was verified working when it was built (2026-07-02).
+
+**The fix (Matt's choice of the two that tested well).** `AppDelegate.syncDockPresence` sets the app's activation policy to accessory, no Dock icon, while the display is running and OpenObject is not the active app, and back to regular otherwise. It runs on every display state change and whenever the app becomes or stops being active, so the Dock icon returns the moment the owner is in the app again and when the display stops. `DisplayActions.showControls` turns the app regular before activating it. The chosen Dock icon style is re-applied when the tile returns. A custom panel in place of the menu was the alternative, passed over to keep the standard menu.
+
+**What an owner notices.** While art is up, OpenObject is not in the Dock or in Cmd-Tab; the menu-bar icon is the way to it. With no display running nothing is different. This applies to Auto Display too. Setup note added to `MAC-DISPLAY-SETUP.md` ("Getting around").
+
+**Verified.** Test build, 2026-12-23: the policy reads accessory once the display is up and regular again after it closes (read from outside the app), and Matt opened and used the menu from inside the full-screen display. Not in a release yet.
+
 ### 2026-12-23: The Mac app showed a reachable frame as "Not reachable right now" (macOS Local Network permission)
 
 **What Matt saw.** After the 1.14.0 update the Mac app, viewing the frame, said "Not reachable right now", Open Display did nothing, and the Hosts list sat on "Searching…". The frame was up the whole time. Fixed the same day, in three steps, only one of which was ours.

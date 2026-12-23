@@ -48,6 +48,8 @@ Once the display is full screen, the OpenObject window is hidden behind it. Your
 - **Show OpenObject** brings the window forward (to open the control panel, or stop the display).
 - **Stop Display** closes the full-screen display.
 
+While the art is up, OpenObject steps out of the Dock; the menu bar icon is how you reach it. The Dock icon comes back when you choose **Show OpenObject** or stop the display.
+
 ## Auto Display: art when you step away
 
 OpenObject can put your art on screen by itself after a stretch of no typing or mouse movement, then get out of the way the moment you come back. It works like a screen saver, though it is not one.

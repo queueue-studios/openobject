@@ -66,6 +66,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
             .store(in: &cancellables)
+
+        // The Dock icon steps aside while the display is up (see `syncDockPresence`).
+        display.$state
+            .sink { [weak self] state in self?.syncDockPresence(displayRunning: state == .running) }
+            .store(in: &cancellables)
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        syncDockPresence(displayRunning: display.state == .running)
+    }
+
+    func applicationDidResignActive(_ notification: Notification) {
+        syncDockPresence(displayRunning: display.state == .running)
+    }
+
+    // While the display is up and the owner is not in this app, OpenObject has NO Dock icon.
+    //
+    // The menu-bar icon is the display's remote, the one control reachable from inside the full-screen
+    // kiosk. On macOS 27 a menu-bar item's menu is not put on screen inside another app's full-screen
+    // Space when the app that owns it has a Dock icon: the icon highlights and nothing opens (Matt,
+    // 2026-12-23; reproduced with TextEdit in full screen and with stand-in programs). The same menu
+    // from an app without a Dock icon appears normally, including one that gave its icon up at runtime,
+    // which is what this does. A native menu popped up from an all-Spaces panel was tried and fails the
+    // same way; a custom panel in place of the menu works but was passed over to keep the standard menu.
+    //
+    // The icon comes back the moment the owner is in the app again (Show OpenObject, a click on its
+    // window) and when the display stops, so with no display running nothing is different.
+    private func syncDockPresence(displayRunning: Bool) {
+        let wanted: NSApplication.ActivationPolicy = (displayRunning && !NSApp.isActive) ? .accessory : .regular
+        guard NSApp.activationPolicy() != wanted else { return }
+        NSApp.setActivationPolicy(wanted)
+        // A returning Dock tile starts from the bundle's icon; put the owner's chosen one back on it.
+        if wanted == .regular { AppIcon.apply() }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
