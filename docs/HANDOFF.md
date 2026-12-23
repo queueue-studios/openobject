@@ -1201,6 +1201,18 @@ The original software is a standard Android app running in **Waydroid** (a Linea
 
 Living record of decisions taken during the build (newest first). When any of these affect user-facing behavior, the Setup Guide is updated in the same change (§16).
 
+### 2026-12-23: Step through the rotation by hand with the arrow keys (unannounced)
+
+On the display page (`/display`), the right arrow key shows the next piece and the left arrow the one before. It is the keyboard's form of the Apple TV remote (2026-12-22, below) and the iOS swipe (2026-12-19), added so all four surfaces match, and it stands on the same footing: no hint on screen, no setting, and **recorded here only, not in the Setup Guide, the site or release notes**.
+
+- **Where it reaches.** The Mac app's display, the frame's kiosk and any browser at `/display` all load the same page, so one change covers them. The Mac is the point: it always has a keyboard. The frame has none in normal use, so there it only matters if one is plugged in.
+- **Right is next**, as on the Apple TV: a key points a direction, it does not push the art.
+- **One step per press.** A held key's repeats are ignored, and so is a second press within 0.4 seconds, the Apple TV's gap. An arrow pressed with Command, Control, Option or Shift is left alone, so the browser's own shortcuts (Command-Left is Back) still work. Up and down do nothing.
+- **Everything else is the iOS behavior.** The piece arrived at gets a full duration; Sequence steps by position and wraps; Shuffle retraces what was shown and stops at the first piece, and stepping forward again walks the same pieces before drawing anything new. A lone or pinned piece and the idle, sleep, Wi-Fi setup and Retro Arcade screens ignore it.
+- **A Connected piece that has keyboard focus.** A click on the art moves focus into the piece, and a key pressed there never reaches the page around it. The mirror is same-origin, so the page listens inside each piece as it loads, and the arrows work either way.
+
+**Where it lives.** `player/public/display.js`: a `previous()` and a history of the last 50 piece ids (in memory, cleared on idle and sleep), mirroring `RotationEngine.swift`; `advance()` consults the history only in Shuffle and only after a step back, so a rotation nobody steps behaves exactly as before. One `keydown` handler (`onStepKey`) on the window and on each Connected piece's own window. No server change. **Checked in a browser on the Mac** with four stills and the sample Connected piece: Sequence wraps both ways, Shuffle retraces back and forward, two quick presses take one step, a held key and Command-Left do nothing, and the arrows still work after a click on a Connected piece. **Not yet tried in the Mac app's own display window or on the frame.**
+
 ### 2026-12-22: Step through the rotation by hand on the Apple TV (unannounced)
 
 On the Apple TV app's art stage, right on the remote shows the next piece and left the one before. It is the Apple TV's form of the iOS app's swipe (2026-12-19, below) and stands on the same footing: no hint on screen, no setting, and **recorded here only, not in the Setup Guide, the site or release notes**.

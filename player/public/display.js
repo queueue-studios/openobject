@@ -79,6 +79,12 @@ let pendingLayer = -1; // layer holding a render that has not revealed yet — n
 let showSeq = 0; // counts show() calls and idle resets, so a superseded piece's late reveal can tell it is stale
 let shuffleQueue = [];
 let itemsListSig = ''; // ids of the current items in order; the shuffle bag resets only when this changes
+// What was shown, oldest first, for previous() in Shuffle (Sequence steps by position and needs none).
+// `historyCursor` is where the current piece sits in it: below the end means the viewer stepped back, and
+// advance() walks forward through the same pieces before drawing new ones. Mirrors RotationEngine.swift.
+let history = [];
+let historyCursor = -1;
+const HISTORY_LIMIT = 50;
 let sleeping = false; // Sleep Hours / manual Blank: showing the dimmed mark (HANDOFF §13)
 let shiftTimer = null; // slow pixel-shift while asleep (anti-burn-in)
 let arcadeOn = false; // Retro Arcade demo is taking the stage (easter egg)
@@ -228,6 +234,11 @@ function render(layer, item, onReady) {
     // `awaitPaint` collections), so the OUTGOING piece stays up until the incoming one is genuinely ready
     // and the stage never goes black (HANDOFF §7).
     waitForPaint(el, onReady);
+    // A click on the art moves keyboard focus into the piece, and a key pressed there never reaches this
+    // page. The mirror is same-origin, so listen inside it too (each load, since a retry is a new document).
+    el.addEventListener('load', () => {
+      try { el.contentWindow.addEventListener('keydown', onStepKey); } catch (_) { /* unreadable: skip */ }
+    });
     const params = [];
     // A shared-bundle collection carries its per-piece seed in the official URL: usually a ?query (folded
     // into params below), but for some (inkField) a #fragment the sketch reads from location.hash. Split the
@@ -332,8 +343,16 @@ function freeHiddenLayer() {
   if (!hidden.classList.contains('show')) hidden.replaceChildren();
 }
 
-// Render + crossfade to a specific piece.
-function show(item) {
+// Render + crossfade to a specific piece. `record` is false only for a step along the history, which
+// moves the cursor and adds nothing; a re-render of the piece already up (a live restyle) adds nothing either.
+function show(item, record = true) {
+  if (record && item.id !== currentId) {
+    // A fresh pick made after stepping back drops the pieces ahead of the cursor, as a browser does.
+    history.length = historyCursor + 1;
+    if (history[history.length - 1] !== item.id) history.push(item.id);
+    if (history.length > HISTORY_LIMIT) history.splice(0, history.length - HISTORY_LIMIT);
+    historyCursor = history.length - 1;
+  }
   pos = items.indexOf(item);
   currentId = item.id;
   currentSig = sig(item);
@@ -378,12 +397,63 @@ function advance() {
   clearTimeout(timer);
   timer = null;
   if (items.length === 0) return showIdle();
+  // Shuffle, after stepping back: retrace forward before drawing anything new. Pieces that have left the
+  // rotation since are passed over.
+  if (mode === 'shuffle') {
+    while (historyCursor < history.length - 1) {
+      historyCursor++;
+      const id = history[historyCursor];
+      const seen = id !== currentId && items.find((i) => i.id === id);
+      if (seen) return show(seen, false);
+    }
+  }
   pos = pickNext();
   const item = items[pos];
   // show() re-arms the next advance from its reveal (so a slow connected piece still gets its full
   // time). When the pick is the same lone piece, we keep showing it: no reload, no new timer.
   if (item.id !== currentId) show(item);
 }
+
+// Step back to the piece before this one. Sequence goes one position back in the set order, wrapping from
+// first to last. Shuffle retraces what was actually shown, most recent first, and does nothing once there
+// is no earlier piece to return to. No timer calls this; only the arrow keys below.
+function previous() {
+  if (!started || items.length <= 1) return;
+  let item = null;
+  if (mode === 'shuffle') {
+    for (let c = historyCursor - 1; c >= 0 && !item; c--) {
+      const id = history[c];
+      const seen = id !== currentId && items.find((i) => i.id === id);
+      if (seen) { item = seen; historyCursor = c; }
+    }
+    if (!item) return;
+  } else {
+    const n = items.length;
+    item = items[((pos < 0 ? 0 : pos) - 1 + n) % n];
+  }
+  clearTimeout(timer);           // the piece arrived at gets a full duration, armed from its reveal
+  timer = null;
+  show(item, mode !== 'shuffle');
+}
+
+// Step through the rotation by hand (HANDOFF §20): the right arrow shows the next piece and the left arrow
+// the one before, the keyboard's form of the Apple TV remote and the iOS swipe. Unannounced; draws nothing.
+// One step per press: a held key's repeats and a second press within STEP_GAP_MS are ignored, the same gap
+// the Apple TV uses. A key with a modifier is left alone (Cmd+Left is the browser's own Back). The idle,
+// sleep, setup and arcade screens ignore it, and so does a lone or pinned piece.
+const STEP_GAP_MS = 400;
+let lastStepAt = 0;
+function onStepKey(e) {
+  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+  if (!started || sleeping || arcadeOn || setupShowing || items.length <= 1) return;
+  e.preventDefault();
+  const now = Date.now();
+  if (now - lastStepAt < STEP_GAP_MS) return;
+  lastStepAt = now;
+  if (e.key === 'ArrowRight') advance(); else previous();
+}
+window.addEventListener('keydown', onStepKey);
 
 function showIdle() {
   clearTimeout(timer);
@@ -393,6 +463,8 @@ function showIdle() {
   currentId = null;
   currentSig = null;
   shuffleQueue = [];
+  history = [];
+  historyCursor = -1;
   showSeq++;                     // a piece still loading must not reveal itself over the idle screen
   layers.forEach((l) => { l.classList.remove('show'); l.replaceChildren(); });
   idle.classList.remove('hidden');
