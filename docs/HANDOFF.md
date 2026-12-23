@@ -1221,7 +1221,7 @@ Whether an older macOS behaved differently was not tested; the remote was verifi
 
 **What an owner notices.** While art is up, OpenObject is not in the Dock or in Cmd-Tab; the menu-bar icon is the way to it. With no display running nothing is different. This applies to Auto Display too. Setup note added to `MAC-DISPLAY-SETUP.md` ("Getting around").
 
-**Verified.** Test build, 2026-12-23: the policy reads accessory once the display is up and regular again after it closes (read from outside the app), and Matt opened and used the menu from inside the full-screen display. Not in a release yet.
+**Verified.** Test build, 2026-12-23: the policy reads accessory once the display is up and regular again after it closes (read from outside the app), and Matt opened and used the menu from inside the full-screen display. **Released in 1.14.2 and verified there by Matt the same day:** the menu opens from inside the display, and Show OpenObject and Stop Display both work from it.
 
 ### 2026-12-23: The Mac app showed a reachable frame as "Not reachable right now" (macOS Local Network permission)
 
