@@ -1201,6 +1201,18 @@ The original software is a standard Android app running in **Waydroid** (a Linea
 
 Living record of decisions taken during the build (newest first). When any of these affect user-facing behavior, the Setup Guide is updated in the same change (§16).
 
+### 2026-12-22: Step through the rotation by hand on the Apple TV (unannounced)
+
+On the Apple TV app's art stage, right on the remote shows the next piece and left the one before. It is the Apple TV's form of the iOS app's swipe (2026-12-19, below) and stands on the same footing: no hint on screen, no setting, and **recorded here only, not in the Setup Guide, the site or release notes**.
+
+- **Both a click and a swipe.** A click on the left or right edge of the clickpad ring works, and so does a swipe across its touch surface. tvOS hands the app both as the same move, which is also how Apple's own Photos app pages between pictures. Matt asked first for the ring click alone, then for both once it was clear they are one input. Any other remote that sends left and right (the television's own over HDMI, the iPhone's Control Center remote) works the same way.
+- **Right is next, for both.** This is the reverse of the phone, on purpose. On a phone the finger pushes the art itself, so the current piece leaves to the left and a swipe left is next. A remote is not the screen: it points a direction, so right is next whether swiped or clicked.
+- **One step per gesture.** A long swipe or a held click sends several moves in a row. Only the first within 0.4 seconds counts, so a single flick never runs through three pieces, while deliberate clicks in a row each land.
+- **Everything else is the iOS behavior.** The piece arrived at gets a full duration; Sequence steps by position and wraps; Shuffle retraces what was shown. A lone or pinned piece, the idle screen, the sleep screen and the Retro Arcade ignore it. Up, down, the center click and Play/Pause do nothing; Back still returns to the picker.
+- **A stray brush can skip a piece.** Picking up the remote may register as a swipe. The cost is one piece changing early, and left brings it back. If that proves a nuisance on a real remote, the fallback is to listen for the ring click alone.
+
+**Where it lives.** One `onMoveCommand` on the focusable stage in `tv-app/Sources/ArtStageView.swift`, calling the `skipForward()` and `skipBack()` that `RotationPlayer` already had. No engine change. The Retro Arcade's remote code is watched only while the Host picker is up, so the two never meet. **Checked in the tvOS simulator** with arrow-key presses (left wraps back, right steps on, two quick presses take one step, up does nothing, Back exits). **Not yet tried on a real Apple TV**, which is the only place the touch-surface swipe and the stray brush can be judged.
+
 ### 2026-12-22: The Apple TV, iPhone and iPad picker dropped a Host it had just reached (interface-scoped address)
 
 **What Matt saw.** The frame was up and reachable in Safari, and the Apple TV app opened to its "Add art at 192..." screen, but the Host picker listed only the Demo Gallery. Force-quitting changed nothing.
@@ -1235,7 +1247,7 @@ On the iOS app's art stage a swipe left shows the next piece and a swipe right t
 - **Shuffle.** Previous retraces what was actually shown, most recent first, and stops at the first piece shown since the rotation started. Stepping forward again walks the same pieces before drawing anything new from the pass, as back and forward do in a browser. Pieces that have since left the rotation are passed over.
 - **The gesture.** A mostly horizontal drag of at least 50 points (`abs(dx) > 1.5 * abs(dy)`), so a stray touch or a diagonal brush never skips a piece. The transition is the normal crossfade.
 
-**Where it lives.** `RotationEngine` gained `previous()` and a history of the last 50 piece ids (in memory only, cleared on idle and sleep); `advance()` consults it only in Shuffle and only after a step back, so a rotation nobody swipes behaves exactly as before. `RotationPlayer` gained `skipForward()` and `skipBack()`, which do nothing unless a piece is playing. The gesture sits on the existing full-stage touch layer in `ipad-app/Sources/ArtStageView.swift`. The tvOS app shares the engine but calls none of this.
+**Where it lives.** `RotationEngine` gained `previous()` and a history of the last 50 piece ids (in memory only, cleared on idle and sleep); `advance()` consults it only in Shuffle and only after a step back, so a rotation nobody swipes behaves exactly as before. `RotationPlayer` gained `skipForward()` and `skipBack()`, which do nothing unless a piece is playing. The gesture sits on the existing full-stage touch layer in `ipad-app/Sources/ArtStageView.swift`. The tvOS app steps through the same engine from its remote (see 2026-12-22, above).
 
 ### 2026-12-12: Connected Collection added, itsgalo's *SKEUOMORPHS* (a dithered particle painting, support for the whole series)
 
