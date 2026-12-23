@@ -21,8 +21,11 @@ builder-only convenience.
 ## Hard constraints
 - **The frame is real, but remote.** Hardware is no longer a blocker: the wiped
   mini PC runs the OpenObject Linux kiosk, verified on Matt's actual XXL, with
-  over-the-air self-update. But it is **not reachable from this dev environment**
-  (sandboxed, no LAN access). For any on-frame op (SSH, `scp`, `systemctl`, kiosk),
+  over-the-air self-update. Its **web side is readable from here**: `curl` the frame at
+  `http://openobject.local/` (`/healthz`, `/api/display`, `/api/system`) to check its
+  state yourself instead of asking Matt; anything that changes the frame over that API
+  (applying an update, a restart, a setting) still gets his OK first. **Terminal work on
+  the frame is not done from here**: for any on-frame op (SSH, `scp`, `systemctl`, kiosk),
   hand Matt the exact command to run; do **not** try to run it here. Day-to-day app
   work is still done browser-visible on macOS.
 - **Two docs, kept in lockstep.** Any change to user-facing behavior updates

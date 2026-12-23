@@ -885,7 +885,16 @@ async function applyUpdate() {
     showApply(false);
     return setUpdStatus('Updated. Restart the player to finish applying it.');
   }
-  await waitForRestart(before); // restarting (or the request was cut off by the restart)
+  if (res && res.updated && !res.restarting) {
+    // The new code is on disk but its packages did not install (usually no internet at that moment), so
+    // the server did not restart. Say so, instead of waiting for a restart that is not coming.
+    checkUpdateBtn.disabled = false;
+    showApply(false);
+    return setUpdStatus('The update downloaded, but the frame could not finish installing it, so it has not restarted and is still running the previous version. Check the frame’s internet connection.');
+  }
+  // No answer at all means the request was cut off: by the restart itself, or while the frame was still
+  // installing packages (up to three minutes). Wait longer in that case.
+  await waitForRestart(before, res ? 90000 : 240000);
 }
 
 // "Not now" — dismiss the offered update without applying it; the version line stays put.
@@ -1066,18 +1075,27 @@ async function pollHealthz(isBack, timeoutMs = 90000) {
   await sleepMs(1200); // give it a moment to actually go down first
   while (Date.now() - started < timeoutMs) {
     try {
-      const h = await fetch('/healthz', { cache: 'no-store' }).then((r) => r.json());
+      // Each check gets its own time limit. Without one, a request that stalls (a connection the restart
+      // left half-open, a network that drops packets) hangs for minutes and takes the whole wait with it.
+      const h = await fetch('/healthz', { cache: 'no-store', signal: AbortSignal.timeout(4000) }).then((r) => r.json());
       if (h && h.ok && isBack(h)) return h;
-    } catch { /* still down — keep polling */ }
+    } catch { /* still down, or that check stalled: keep polling */ }
     await sleepMs(1500);
   }
   return null;
 }
 
-async function waitForRestart(before) {
+async function waitForRestart(before, timeoutMs = 90000) {
   setUpdStatus('Updating… waiting for the frame to come back.');
-  const h = await pollHealthz((x) => x.commit && x.commit !== before);
+  const isUpdated = (x) => x.commit && x.commit !== before;
+  let h = await pollHealthz(isUpdated, timeoutMs);
   checkUpdateBtn.disabled = false;
+  if (!h) {
+    // Slow, not failed: say so, but keep watching, so the page still confirms by itself when the frame
+    // does come back instead of leaving the owner to reload and wonder.
+    setUpdStatus('The frame is taking longer than expected. It should come back on its own — reload this page in a moment.');
+    h = await pollHealthz(isUpdated, 600000);
+  }
   if (h) {
     showApply(false);
     if (updateNeedsReboot) {
@@ -1093,8 +1111,6 @@ async function waitForRestart(before) {
       setUpdStatus('<span class="upd-ok">✓</span> Updated — refreshing…');
       setTimeout(() => location.reload(), 900);
     }
-  } else {
-    setUpdStatus('The frame is taking longer than expected. It should come back on its own — reload this page in a moment.');
   }
 }
 

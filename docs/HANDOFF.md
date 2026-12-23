@@ -1201,6 +1201,21 @@ The original software is a standard Android app running in **Waydroid** (a Linea
 
 Living record of decisions taken during the build (newest first). When any of these affect user-facing behavior, the Setup Guide is updated in the same change (§16).
 
+### 2026-12-23: The Software Update card confirms a restart more dependably
+
+**What Matt saw.** Two updates of the frame in one day both applied correctly, but the control panel was slow to say so: the first took a few minutes to confirm, the second gave up and suggested reloading the page (which showed the new version). The frame itself was fine: `/healthz` reported 1.14.0 at the release commit, so it had restarted on the new code.
+
+**Cause.** After the update request returns, the page asks `/healthz` every 1.5 seconds, for 90 seconds, whether the running commit has changed. Each of those requests had no time limit of its own. One that stalls (a connection the restart left half-open, a network dropping packets between the browser and the frame) hangs for as long as the browser lets it, and the whole wait hangs with it. The restart itself is quick: systemd relaunches the player after one second.
+
+**What changed, all in `player/public/control.js`.**
+
+- **Each check has a 4 second limit.** A stalled one is dropped and the next goes out. This is in the shared `pollHealthz`, so Restart and Reboot gain it too.
+- **Slow is no longer final.** When the first wait runs out the page shows the same "taking longer than expected" line, then keeps watching for ten more minutes and confirms by itself when the frame answers.
+- **A cut-off request waits longer.** If the update request got no answer at all, the frame may still be installing packages (up to three minutes), so the first wait is four minutes instead of 90 seconds.
+- **A failed package install is said plainly.** When the new code is on disk but `npm ci` failed, the server does not restart; the page used to wait for a restart that was never coming. It now says the update downloaded but could not finish installing, and that the frame is still on the previous version. The panel cannot repair that state yet: roadmap **E36**.
+
+**Checked in a browser on the Mac** with the health check stubbed: stalled checks are dropped at 4 seconds and the next one succeeds; a wait that runs out shows the slow line and then confirms once the commit changes. Not exercised against a real frame restart. **Setup Guide unchanged** (the card's wording for the normal path is the same). **CLAUDE.md** now says the frame's web API is readable from a dev session; it had said the frame was unreachable, which stopped being true and cost a round trip here.
+
 ### 2026-12-23: Step through the rotation by hand with the arrow keys (unannounced)
 
 On the display page (`/display`), the right arrow key shows the next piece and the left arrow the one before. It is the keyboard's form of the Apple TV remote (2026-12-22, below) and the iOS swipe (2026-12-19), added so all four surfaces match, and it stands on the same footing: no hint on screen, no setting, and **recorded here only, not in the Setup Guide, the site or release notes**.
