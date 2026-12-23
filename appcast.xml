@@ -3,13 +3,13 @@
     <channel>
         <title>OpenObject</title>
         <item>
-            <title>1.14.1</title>
-            <pubDate>Wed, 23 Dec 2026 14:40:30 -0500</pubDate>
-            <sparkle:version>24</sparkle:version>
-            <sparkle:shortVersionString>1.14.1</sparkle:shortVersionString>
+            <title>1.14.2</title>
+            <pubDate>Wed, 23 Dec 2026 15:38:11 -0500</pubDate>
+            <sparkle:version>25</sparkle:version>
+            <sparkle:shortVersionString>1.14.2</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <enclosure url="https://github.com/queueue-studios/openobject/releases/download/v1.14.1/OpenObject-1.14.1.dmg" length="45982584" type="application/octet-stream" sparkle:edSignature="dN31MNYpkSSW2ziZcsyj1+QcyM7G0Yr1nuzjjhFwoPV3J/NfdM5HyFGhfGHGn+a3P4zWQdmE41KpjSKvvB4gAw=="/>
+            <enclosure url="https://github.com/queueue-studios/openobject/releases/download/v1.14.2/OpenObject-1.14.2.dmg" length="45983251" type="application/octet-stream" sparkle:edSignature="9v+wrH6hHrN6oaL2wEaR1zdd3UphG+ysmUYQAFOWzEhNQId3X65MXJadTapKJXAy2xPKirw10B3Sncc/Nx7MAQ=="/>
         </item>
     </channel>
 </rss>
