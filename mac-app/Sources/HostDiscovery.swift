@@ -33,6 +33,11 @@ final class HostDiscovery: ObservableObject {
     private var probeTask: Task<Void, Never>?
     private let strikeLimit = 2                 // hide a Host after this many consecutive failures
 
+    // This Mac's own network connections (Wi-Fi, Ethernet), kept current so a connection to a Host can be
+    // tried over each of them (see `firstReachable`).
+    private var pathMonitor: NWPathMonitor?
+    private var interfaces: [NWInterface] = []
+
     func start() {
         guard browser == nil else { return }
         let params = NWParameters()
@@ -51,6 +56,19 @@ final class HostDiscovery: ObservableObject {
             }
         }
         browser.start(queue: .main)
+
+        let monitor = NWPathMonitor()
+        monitor.pathUpdateHandler = { [weak self] path in
+            // The system can list one connection twice; keep each name once.
+            var seen = Set<String>()
+            let usable = path.availableInterfaces.filter {
+                ($0.type == .wifi || $0.type == .wiredEthernet) && seen.insert($0.name).inserted
+            }
+            Task { @MainActor in self?.interfaces = usable }
+        }
+        monitor.start(queue: .main)
+        pathMonitor = monitor
+
         startProbing()
     }
 
@@ -59,6 +77,9 @@ final class HostDiscovery: ObservableObject {
         probeTask = nil
         browser?.cancel()
         browser = nil
+        pathMonitor?.cancel()
+        pathMonitor = nil
+        interfaces = []
         browsed = []
         strikes = [:]
         hosts = []
@@ -119,29 +140,65 @@ final class HostDiscovery: ObservableObject {
         publish()
     }
 
-    // A quick TCP reachability check to the Host's endpoint. Ready = reachable; a failure or a 3s
-    // timeout = not. A dedicated serial queue drives both the connection and the timeout, so the two
-    // can't race to resume the continuation twice.
+    // A quick TCP reachability check to the Host's endpoint: reachable over ANY of this Mac's network
+    // connections within 3s = reachable.
     private func probe(_ host: Host) async -> Bool {
-        await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
-            let queue = DispatchQueue(label: "io.openobject.probe")
-            let connection = NWConnection(to: host.endpoint, using: .tcp)
+        await Self.firstReachable(host.endpoint, interfaces: interfaces, timeout: 3) != nil
+    }
+
+    // Connect to a Host's Bonjour endpoint and return the address that answered, or nil if nothing did
+    // within `timeout`. The connection is tried the system's own way AND once over each of this Mac's
+    // network connections, and the first to get through wins.
+    //
+    // Why not just the system's way: on a Mac with both Wi-Fi and Ethernet on the same network, the
+    // system may pick the path the Host was discovered on and never try the other. Discovery is
+    // multicast and the connection is not, so a network that passes one and drops the other on Wi-Fi
+    // (seen on Matt's, HANDOFF §20 2026-12-23) left the connection hanging forever while the same Host
+    // answered over Ethernet in 0.02s. The owner must never have to turn Wi-Fi or Ethernet off to reach
+    // a frame, so every path gets its own attempt.
+    //
+    // A dedicated serial queue drives every connection and the timeout, so they can't race to resume
+    // the continuation twice.
+    nonisolated private static func firstReachable(_ endpoint: NWEndpoint, interfaces: [NWInterface],
+                                                   timeout: TimeInterval) async -> NWEndpoint? {
+        await withCheckedContinuation { (continuation: CheckedContinuation<NWEndpoint?, Never>) in
+            let queue = DispatchQueue(label: "io.openobject.connect")
+            var attempts: [NWParameters] = [.tcp]                 // the system's own choice of path
+            for interface in interfaces {                          // and each connection by itself
+                let params = NWParameters.tcp
+                params.requiredInterface = interface
+                attempts.append(params)
+            }
+            let connections = attempts.map { NWConnection(to: endpoint, using: $0) }
             var finished = false
-            let finish: (Bool) -> Void = { ok in
+            var remaining = connections.count
+            let finish: (NWEndpoint?) -> Void = { answered in
                 if finished { return }
                 finished = true
-                connection.cancel()
-                continuation.resume(returning: ok)
-            }
-            connection.stateUpdateHandler = { state in
-                switch state {
-                case .ready: finish(true)
-                case .failed, .cancelled: finish(false)
-                default: break
+                for connection in connections {
+                    connection.stateUpdateHandler = nil
+                    connection.cancel()
                 }
+                continuation.resume(returning: answered)
             }
-            queue.asyncAfter(deadline: .now() + 3) { finish(false) }
-            connection.start(queue: queue)
+            for connection in connections {
+                var over = false
+                connection.stateUpdateHandler = { [weak connection] state in
+                    switch state {
+                    case .ready:
+                        finish(connection?.currentPath?.remoteEndpoint)
+                    case .failed, .cancelled:
+                        if over { return }
+                        over = true
+                        remaining -= 1
+                        if remaining == 0 { finish(nil) }     // every path refused: no need to wait out the clock
+                    default:
+                        break
+                    }
+                }
+                connection.start(queue: queue)
+            }
+            queue.asyncAfter(deadline: .now() + timeout) { finish(nil) }
         }
     }
 
@@ -155,31 +212,12 @@ final class HostDiscovery: ObservableObject {
     // Viewer mode to open a remote Host's control panel (and, in B4, its /display). Returns nil if the
     // Host can't be reached (e.g. it just went offline).
     func resolveURL(for host: Host) async -> URL? {
-        await withCheckedContinuation { (continuation: CheckedContinuation<URL?, Never>) in
-            let connection = NWConnection(to: host.endpoint, using: .tcp)
-            var finished = false
-            let finish: (URL?) -> Void = { url in
-                if finished { return }
-                finished = true
-                connection.cancel()
-                continuation.resume(returning: url)
-            }
-            connection.stateUpdateHandler = { state in
-                switch state {
-                case .ready:
-                    if case let .hostPort(host: nwHost, port: nwPort) = connection.currentPath?.remoteEndpoint {
-                        finish(Self.httpURL(host: nwHost, port: nwPort))
-                    } else {
-                        finish(nil)
-                    }
-                case .failed, .cancelled:
-                    finish(nil)
-                default:
-                    break
-                }
-            }
-            connection.start(queue: .global())
-        }
+        // Over whichever of this Mac's connections reaches the Host first (see `firstReachable`), and
+        // never waiting forever: this used to have no time limit, so a path that hung left Open Display
+        // and Open Control Panel doing nothing at all.
+        guard case let .hostPort(host: nwHost, port: nwPort)? =
+                await Self.firstReachable(host.endpoint, interfaces: interfaces, timeout: 5) else { return nil }
+        return Self.httpURL(host: nwHost, port: nwPort)
     }
 
     nonisolated private static func httpURL(host: NWEndpoint.Host, port: NWEndpoint.Port) -> URL? {

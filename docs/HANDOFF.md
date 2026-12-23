@@ -1201,6 +1201,20 @@ The original software is a standard Android app running in **Waydroid** (a Linea
 
 Living record of decisions taken during the build (newest first). When any of these affect user-facing behavior, the Setup Guide is updated in the same change (§16).
 
+### 2026-12-23: The Mac app showed a reachable frame as "Not reachable right now" (dual-homed Mac)
+
+**What Matt saw.** After the 1.14.0 update the Mac app opened to "Viewing OpenObject Frame", Open Display did nothing, and the Hosts list fell back to "Searching…". The frame was up the whole time: `openobject.local` answered in a browser on the same Mac.
+
+**Cause.** Not the release. Matt's Mac is on the same network twice, Ethernet (`en0`) and Wi-Fi (`en1`), and that day the network was not carrying ordinary traffic between the Mac's Wi-Fi and the frame (no ARP answer, 0 of 3 pings) while still carrying multicast, so discovery kept finding the frame on both. Over Ethernet everything worked. The app connected to the frame's Bonjour service the system's own way, and the system left that connection waiting on the Wi-Fi path without ever trying Ethernet: measured outside the app, the plain connection never left `preparing`, and the same connection required to use `en0` was ready in 0.02 seconds. The reachability sweep therefore failed twice and hid the frame, and `resolveURL`, which had no time limit at all, never returned, which is why the buttons did nothing. The Local Network permission was suspected first and was not the cause.
+
+**The fix, in `mac-app/Sources/HostDiscovery.swift`.** `firstReachable` tries a connection the system's way and once over each of the Mac's Wi-Fi and Ethernet connections (kept current by an `NWPathMonitor`), and the first to get through wins. Both the reachability sweep (3 seconds) and `resolveURL` (now 5 seconds, no longer unbounded) use it. This keeps the standing rule that an owner never has to turn Wi-Fi or Ethernet off to reach a frame.
+
+- **What it cannot fix.** The address handed to Chrome is plain (`http://192.168.1.176`), so Chrome goes out by the system's default route. If the only working path were the non-default one, the app would now list the frame and Chrome would still fail to load it. Not Matt's case (Ethernet is his default and the working path).
+- **The network fault itself is untouched** and is the same family as the frame drops being chased since 2026-12-09.
+- **The Apple TV, iPhone and iPad apps** have their own discovery in `display-core` and a single network connection in practice; not changed.
+
+**Checked.** The function, run as a script against the real frame from the affected Mac: the old way gives up after its 3 seconds, the new way returns `192.168.1.176%en0:80` in 0.02 seconds, and a Host that does not exist returns nothing after 3 seconds. A Debug build with temporary logging listed the frame and passed three sweeps in a row. **Not yet seen in a signed release build**, which is the first place the installed app's own Local Network identity is in play. **Setup Guide unchanged** (nothing an owner does differently).
+
 ### 2026-12-23: The Software Update card confirms a restart more dependably
 
 **What Matt saw.** Two updates of the frame in one day both applied correctly, but the control panel was slow to say so: the first took a few minutes to confirm, the second gave up and suggested reloading the page (which showed the new version). The frame itself was fine: `/healthz` reported 1.14.0 at the release commit, so it had restarted on the new code.
