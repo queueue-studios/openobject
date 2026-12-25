@@ -510,7 +510,9 @@ Collections can't fetch. Art already on the frame plays exactly as usual.
 - If the frame ever **drops off Wi-Fi** (the art is still on screen but the control panel won't load
   from any device), it now keeps its Wi-Fi awake to prevent this, and if it still happens it
   **re-joins on its own in a minute or two**, so give it a moment before reaching for the power. A
-  power cycle still fixes it right away if you're in a hurry. If it genuinely can't find your network
+  power cycle still fixes it right away if you're in a hurry. The same goes for a rarer case seen
+  on mesh Wi-Fi (a router with satellites), where the frame is still joined but no phone or computer
+  can reach it: the frame checks for this too and re-joins on its own. If it genuinely can't find your network
   at all, it will offer you the setup screen described above.
 - **To dig deeper, you can open a terminal (advanced, hands-on).** Plug a keyboard into the frame
   and press **Ctrl + Alt + F2** for a text login (use the username and password you set during

@@ -17,6 +17,13 @@
 # ifdown/ifup does nothing useful and the driver reload would yank the radio out from under NM. So
 # check who manages the device and use that stack's own commands.
 #
+# A second fault looks nothing like a lost network, and the gateway test alone never sees it: on some
+# mesh Wi-Fi systems the frame stays joined, the router keeps answering it, and yet no other device on
+# the network can reach it (HANDOFF §20, 2026-12-25). So once the router answers, the frame also tries
+# a device it has talked to before. If the router answers and none of those do, it rejoins Wi-Fi, at
+# most once per backoff window, because an empty house looks the same from here and a rejoin must not
+# become a habit. It logs which step brought the other devices back.
+#
 # Device-agnostic on purpose: it finds the wireless interface itself, so it also serves the next
 # owner's hardware, not just this frame's wlp0s20f3.
 set -u
@@ -66,10 +73,79 @@ online() {
 # mode the owner is standing in front of. oo-setup-mode.sh handles its own retries.
 [ -e /run/openobject/setup-mode ] && exit 0
 
+# --- Cut off behind a router that still answers (HANDOFF §20, 2026-12-25) ---------------------------
+# Runtime notes, lost on reboot by design: the devices that last answered, and the rejoin backoff.
+run_dir=/run/openobject
+peers_file=$run_dir/netcheck-peers
+cutoff_file=$run_dir/netcheck-cutoff
+
+# Try the devices the frame knows: the ones that answered before, then anything in the kernel's
+# neighbour table (devices that have talked to the frame). The router is excluded, it is the thing
+# that keeps answering. Stops at the first answer and remembers it.
+# Returns 0 = a device answered, 1 = none did, 2 = there is nobody to ask (so nothing is known).
+reach_peer() {
+  gw=$(ip route show default 2>/dev/null | awk '/default/ {print $3; exit}')
+  cands=$( { cat "$peers_file" 2>/dev/null
+             ip -4 neigh show dev "$wifi_dev" 2>/dev/null | awk '/lladdr/ {print $1}'
+           } | awk -v gw="$gw" '$0 != "" && $0 != gw && !seen[$0]++' | head -n 8 )
+  [ -n "$cands" ] || return 2
+  for p in $cands; do
+    if ping -c 1 -W 1 "$p" >/dev/null 2>&1; then
+      mkdir -p "$run_dir" 2>/dev/null || true
+      { echo "$p"; cat "$peers_file" 2>/dev/null; } | awk '!seen[$0]++' | head -n 5 > "$peers_file.tmp" 2>/dev/null \
+        && mv "$peers_file.tmp" "$peers_file" 2>/dev/null
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Called only while the router answers. Quiet and cheap in the normal case: one ping, one answer.
+peer_check() {
+  reach_peer; r=$?
+  [ "$r" -eq 2 ] && return 0
+  if [ "$r" -eq 0 ]; then rm -f "$cutoff_file" 2>/dev/null; return 0; fi
+
+  # Nobody answered. Backoff first, so a house with nobody home costs one short round of pings per
+  # run and nothing more: the first rejoin is immediate, then 30 min, 1 h, 2 h, 4 h, then every 6 h.
+  now=$(date +%s); last=0; n=0
+  [ -r "$cutoff_file" ] && read -r last n < "$cutoff_file"
+  case "$last" in ''|*[!0-9]*) last=0 ;; esac
+  case "$n"    in ''|*[!0-9]*) n=0 ;; esac
+  if [ "$n" -gt 0 ]; then
+    wait_s=1800; i=1
+    while [ "$i" -lt "$n" ] && [ "$wait_s" -lt 21600 ]; do wait_s=$((wait_s * 2)); i=$((i + 1)); done
+    [ "$wait_s" -gt 21600 ] && wait_s=21600
+    [ $((now - last)) -lt "$wait_s" ] && return 0
+  fi
+
+  # Ask once more before acting: a single miss is ordinary, and the asking itself has twice coincided
+  # with the network letting the frame back in, so record it if that is all it took.
+  sleep 10
+  if reach_peer; then
+    log "the router answered but no other device did; they answered again after the frame tried to reach them"
+    rm -f "$cutoff_file" 2>/dev/null
+    return 0
+  fi
+
+  log "the router answers but no other device does: rejoining Wi-Fi via $wifi_dev"
+  bring_up
+  iw dev "$wifi_dev" set power_save off >/dev/null 2>&1 || true
+  sleep 8
+  if reach_peer; then
+    log "rejoining Wi-Fi brought the other devices back"
+    rm -f "$cutoff_file" 2>/dev/null
+  else
+    mkdir -p "$run_dir" 2>/dev/null || true
+    echo "$now $((n + 1))" > "$cutoff_file" 2>/dev/null
+    log "still no answer from any other device after rejoining; they may simply be away or asleep (will try again later)"
+  fi
+}
+
 # Hysteresis: ignore a momentary blip, acting only if two checks ~5s apart both fail.
-online && exit 0
+if online; then peer_check; exit 0; fi
 sleep 5
-online && exit 0
+if online; then peer_check; exit 0; fi
 
 if nm_managed; then owner="NetworkManager"; else owner="ifupdown"; fi
 log "no LAN connectivity via $wifi_dev, re-upping Wi-Fi (managed by $owner)"

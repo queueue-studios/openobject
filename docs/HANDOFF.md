@@ -92,7 +92,10 @@ The OS image should boot directly into the OpenObject display with no desktop, l
   no network (the rejoin race; see §20). The frame also keeps **Wi-Fi power-save off** (`iwlwifi`
   defaults it on, which silently dropped the frame off mDNS discovery and, occasionally, off Wi-Fi
   entirely; §20 2026-07-28) via an `/etc/modprobe.d` drop, and the netcheck watchdog now **escalates
-  to a Wi-Fi driver reload** when a plain `ifup` can't revive a wedged radio. Intel iGPU + VA-API
+  to a Wi-Fi driver reload** when a plain `ifup` can't revive a wedged radio. The watchdog also
+  covers the fault where the router answers the frame but **no other device can reach it** (seen on
+  a mesh system; §20 2026-12-25): once the router answers it tries a device it has talked to before,
+  and if none answers it rejoins Wi-Fi, with a backoff so an empty house does not make it a habit. Intel iGPU + VA-API
   drivers and `libavcodec-extra` are
   installed for hardware decode (WebM is always safe; the codec package widens MP4/H.264 support).
 - The build tooling lives in `installer/` (`install.sh`, `systemd/`, `kiosk/`, `README.md`).
@@ -1200,6 +1203,50 @@ The original software is a standard Android app running in **Waydroid** (a Linea
 ## 20. Build decision log
 
 Living record of decisions taken during the build (newest first). When any of these affect user-facing behavior, the Setup Guide is updated in the same change (§16).
+
+### 2026-12-25: The Wi-Fi watchdog notices a frame that only the router can reach (mesh Wi-Fi)
+
+**What happened.** Three times on Matt's network (2026-12-09, 2026-12-24, 2026-12-25) the frame kept
+playing while nothing could reach it: the control panel would not load from any device, by name or by
+address. From another computer the signature is exact: the frame's once-a-minute Bonjour announcement
+still arrives, yet the frame's address cannot be resolved to a hardware address, so every connection
+fails before it starts. On the frame nothing looks wrong: it is joined, at good signal, and the router
+answers it, so the watchdog's one test (does the router answer?) passed through every outage, each of
+which lasted hours. The network is a mesh system (a router and satellites).
+
+**What was ruled out.** The frame's log showed it moving between the router and a satellite about 15
+times a day (roughly 230 moves in 15 days), and the 2026-12-24 outage followed one, so the frame was
+pinned to the router's radio as a trial. The fault returned overnight with the pin in place and no
+move in the log, so the moves are not the cause. No restart, rejoin or roam appears in the frame's
+log at the moment reach returned on either day.
+
+**What the live fault showed (2026-12-25).** With the fault present, the frame could reach the router
+and could not reach another computer on the same network (`ping`, 3 sent, 0 received). So the frame
+can tell from the inside that it is cut off, which the router test alone cannot. On both days reach
+returned around the moment the frame was made to try another device by hand (2026-12-25: seen from
+the other computer at 07:44:48, checked every second). That is a coincidence seen twice, not a proven
+cure.
+
+**The change** (`installer/net/oo-netcheck.sh`). When the router answers, the watchdog now also tries
+one device the frame knows: those that answered before (kept in `/run/openobject/netcheck-peers`),
+then the kernel's neighbour table, never the router. One answer ends the check. If none answers it
+asks once more ten seconds later, and if that is all it took it logs so. Otherwise it rejoins Wi-Fi
+with the same commands the existing path uses, then logs whether the other devices came back. With
+nobody to ask (a frame nothing has talked to since boot) it does nothing, because nothing is known.
+
+**Why a backoff.** A house where every known device is away or asleep looks identical from the frame.
+So the first rejoin is immediate and later ones wait 30 minutes, 1 hour, 2 hours, 4 hours, then 6
+hours; any answer from any device clears it. The cost of a wrong guess is a Wi-Fi blip of a second or
+two a few times a day; art plays from the frame's own storage and is not affected.
+
+**Not proven yet.** The paths were run under `dash` against simulated network states (no known
+device, healthy, cut off with a failed rejoin, inside the backoff, a rejoin that cures, a device
+returning on its own, router down). Whether asking or rejoining clears the real fault is unknown
+until it recurs; the log lines (`journalctl -t openobject-netcheck`) are written to answer exactly
+that. Roadmap C2 tracks it. An existing frame gets the change by ordinary self-update, since the
+watchdog runs from the checkout.
+
+**Files:** `installer/net/oo-netcheck.sh`, `docs/SETUP-GUIDE.md`, `docs/ROADMAP.md`, this entry.
 
 ### 2026-12-23: The Mac app leaves the Dock while the display is up, so its menu-bar icon works there
 
