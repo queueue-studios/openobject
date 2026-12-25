@@ -93,8 +93,9 @@ The OS image should boot directly into the OpenObject display with no desktop, l
   defaults it on, which silently dropped the frame off mDNS discovery and, occasionally, off Wi-Fi
   entirely; §20 2026-07-28) via an `/etc/modprobe.d` drop, and the netcheck watchdog now **escalates
   to a Wi-Fi driver reload** when a plain `ifup` can't revive a wedged radio. The watchdog also
-  covers the fault where the router answers the frame but **no other device can reach it** (seen on
-  a mesh system; §20 2026-12-25): once the router answers it tries a device it has talked to before,
+  covers the fault where the router answers the frame but **other devices cannot reach it**, all of
+  them or only some (seen on a mesh system; §20 2026-12-25, both entries): once the router answers
+  it tries every device it has talked to before, which by itself has brought a cut-off device back,
   and if none answers it rejoins Wi-Fi, with a backoff so an empty house does not make it a habit. Intel iGPU + VA-API
   drivers and `libavcodec-extra` are
   installed for hardware decode (WebM is always safe; the codec package widens MP4/H.264 support).
@@ -1203,6 +1204,50 @@ The original software is a standard Android app running in **Waydroid** (a Linea
 ## 20. Build decision log
 
 Living record of decisions taken during the build (newest first). When any of these affect user-facing behavior, the Setup Guide is updated in the same change (§16).
+
+### 2026-12-25: The Wi-Fi watchdog tries every device it knows, not just the first to answer
+
+**What happened.** A few hours after the entry below shipped, the fault returned in a partial form.
+The Apple TV app opened to "Connecting", fell back to the Host picker and listed only the Gallery,
+while Safari on Matt's Mac loaded the frame normally. Measured from the Mac, which is on the network
+twice: over its Ethernet address the frame answered; over its Wi-Fi address the frame's hardware
+address would not resolve and every connection failed, while the same Wi-Fi interface reached the
+router and other devices fine. The Apple TV is wired, so the split is not wired against Wi-Fi: some
+devices could reach the frame and others could not. The frame's Bonjour announcement arrived on both
+interfaces throughout, which is why the app could hear the frame and still not list it (it lists a
+Host only once a connection to it succeeds).
+
+**Why the watchdog missed it.** Its device check stopped at the first answer, and the Mac's Ethernet
+address answered. A partial cut-off read as healthy.
+
+**What cured it.** From the frame, one `ping` to the Mac's Wi-Fi address (the cut-off one): the first
+reply took 1.2 seconds, the next two were normal. Checked from the Mac immediately before and after,
+the Wi-Fi path went from dead to working, and the Apple TV app then connected with nothing else
+touched. A ping to the Mac's Ethernet address, which could already reach the frame, had changed
+nothing. The frame's log also showed the watchdog's second ask bringing the other devices back
+unattended at 09:31 and 09:47 the same morning. So this is now one measured before-and-after on top
+of the earlier coincidences: traffic from the frame toward a cut-off device makes the network
+relearn the way to the frame. Why the frame's once-a-minute announcements do not do the same is not
+known.
+
+**The change** (`installer/net/oo-netcheck.sh`). Each run, once the router answers, the watchdog pings
+every device it knows, side by side: the kernel's neighbour table plus the list it keeps in
+`/run/openobject/netcheck-peers`, up to 24, never the router. Devices that do not answer stay on the
+list behind those that did, since they may be the cut-off ones. The round takes about two seconds
+however long the list is (one ping each, two-second wait, because the curing reply was slow). The
+rest is unchanged: any answer means healthy, and only when no device answers does it ask again and
+then rejoin Wi-Fi, under the same backoff. Nothing is logged for a healthy round, so a partial
+cut-off that the asking repairs leaves no trace; the measure of success is that outages stop.
+
+**Cost.** Up to 24 single pings about every 30 seconds on the home network. Nothing on screen changes.
+
+**Verified.** Run under `dash` against simulated network states: a partial cut-off (every device
+asked, no rejoin), silent devices kept and asked again once gone from the neighbour table, nobody
+answering with a failed rejoin, inside the backoff, a rejoin that cures, an answer on the second
+ask, nobody known, thirty devices (capped at 24, still about two seconds a round), router down. Not
+yet run on the frame; it arrives by ordinary self-update. Roadmap C2 tracks whether outages stop.
+
+**Files:** `installer/net/oo-netcheck.sh`, `docs/SETUP-GUIDE.md`, `docs/ROADMAP.md`, this entry.
 
 ### 2026-12-25: The Wi-Fi watchdog notices a frame that only the router can reach (mesh Wi-Fi)
 

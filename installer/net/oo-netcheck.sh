@@ -19,10 +19,11 @@
 #
 # A second fault looks nothing like a lost network, and the gateway test alone never sees it: on some
 # mesh Wi-Fi systems the frame stays joined, the router keeps answering it, and yet no other device on
-# the network can reach it (HANDOFF §20, 2026-12-25). So once the router answers, the frame also tries
-# a device it has talked to before. If the router answers and none of those do, it rejoins Wi-Fi, at
-# most once per backoff window, because an empty house looks the same from here and a rejoin must not
-# become a habit. It logs which step brought the other devices back.
+# the network can reach it, or only some can (HANDOFF §20, 2026-12-25). So once the router answers, the
+# frame also tries every device it has talked to before, which by itself has brought a cut-off device
+# back. If the router answers and none of those do, it rejoins Wi-Fi, at most once per backoff window,
+# because an empty house looks the same from here and a rejoin must not become a habit. It logs which
+# step brought the other devices back.
 #
 # Device-agnostic on purpose: it finds the wireless interface itself, so it also serves the next
 # owner's hardware, not just this frame's wlp0s20f3.
@@ -74,33 +75,43 @@ online() {
 [ -e /run/openobject/setup-mode ] && exit 0
 
 # --- Cut off behind a router that still answers (HANDOFF §20, 2026-12-25) ---------------------------
-# Runtime notes, lost on reboot by design: the devices that last answered, and the rejoin backoff.
+# Runtime notes, lost on reboot by design: the devices the frame knows, and the rejoin backoff.
 run_dir=/run/openobject
 peers_file=$run_dir/netcheck-peers
 cutoff_file=$run_dir/netcheck-cutoff
 
-# Try the devices the frame knows: the ones that answered before, then anything in the kernel's
-# neighbour table (devices that have talked to the frame). The router is excluded, it is the thing
-# that keeps answering. Stops at the first answer and remembers it.
-# Returns 0 = a device answered, 1 = none did, 2 = there is nobody to ask (so nothing is known).
+# Try EVERY device the frame knows, all at once: the ones remembered from earlier runs, plus anything
+# in the kernel's neighbour table (devices that have talked to the frame). The router is excluded, it
+# is the thing that keeps answering.
+#
+# Every one, not just the first to answer, because the fault can be partial (HANDOFF §20, 2026-12-25,
+# second entry): one computer reached the frame while another computer and an Apple TV on the same
+# network could not, and a single ping from the frame toward a cut-off device brought the frame back
+# for them. Stopping at the first answer read that state as healthy and left the others cut off. So
+# the asking is the repair as much as the test: each run the frame reaches out to everything it knows.
+# The pings run side by side, so the whole round takes about two seconds however long the list is.
+#
+# Devices that do not answer stay on the remembered list (they may be the cut-off ones, or simply
+# asleep), behind the ones that did, up to max_peers.
+# Returns 0 = at least one device answered, 1 = none did, 2 = there is nobody to ask (nothing known).
+max_peers=24
 reach_peer() {
   gw=$(ip route show default 2>/dev/null | awk '/default/ {print $3; exit}')
-  cands=$( { cat "$peers_file" 2>/dev/null
-             ip -4 neigh show dev "$wifi_dev" 2>/dev/null | awk '/lladdr/ {print $1}'
-           } | awk -v gw="$gw" '$0 != "" && $0 != gw && !seen[$0]++' | head -n 8 )
+  cands=$( { ip -4 neigh show dev "$wifi_dev" 2>/dev/null | awk '/lladdr/ {print $1}'
+             cat "$peers_file" 2>/dev/null
+           } | awk -v gw="$gw" '$0 != "" && $0 != gw && !seen[$0]++' | head -n "$max_peers" )
   [ -n "$cands" ] || return 2
-  for p in $cands; do
-    if ping -c 1 -W 1 "$p" >/dev/null 2>&1; then
-      mkdir -p "$run_dir" 2>/dev/null || true
-      { echo "$p"; cat "$peers_file" 2>/dev/null; } | awk '!seen[$0]++' | head -n 5 > "$peers_file.tmp" 2>/dev/null \
-        && mv "$peers_file.tmp" "$peers_file" 2>/dev/null
-      return 0
-    fi
-  done
-  return 1
+  answered=$( for p in $cands; do
+                ( ping -c 1 -W 2 "$p" >/dev/null 2>&1 && echo "$p" ) &
+              done
+              wait )
+  mkdir -p "$run_dir" 2>/dev/null || true
+  { echo "$answered"; echo "$cands"; } | awk '$0 != "" && !seen[$0]++' | head -n "$max_peers" > "$peers_file.tmp" 2>/dev/null \
+    && mv "$peers_file.tmp" "$peers_file" 2>/dev/null
+  [ -n "$answered" ]
 }
 
-# Called only while the router answers. Quiet and cheap in the normal case: one ping, one answer.
+# Called only while the router answers. Quiet and cheap in the normal case: one ping per known device.
 peer_check() {
   reach_peer; r=$?
   [ "$r" -eq 2 ] && return 0
