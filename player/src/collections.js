@@ -853,6 +853,65 @@ const REGISTRY = [
     hookInHead: true,
   },
   {
+    slug: 'merry-glyphoras',
+    artist: 'Gruff',
+    name: 'Merry Glyphoras',
+    chain: 'Ethereum',
+    contract: '0x6f49f96cb5ec19015925f2ed6aeff22c7acb7a1d',
+    rpc: 'https://ethereum-rpc.publicnode.com',
+    // The companion to Glyphoras (Matt, 2026-12-25): 333 winter trees on their own contract, each topped with
+    // a lotus of its own and hung with the Glyphoras its owner holds, turning slowly and playing carols. The
+    // owner enters their Token ID; each token's page inlines its own number and card list (perToken).
+    perToken: true,
+    // FULLY ON CHAIN like its parent, and built on the same engine: the page carries a small window.MERRY
+    // (the tree's number, its card list, a reader contract and three public RPCs) and one gzip-packed script,
+    // byte-identical across tokens (1, 112, 200 and 333 compared on 2026-12-25), which inflateInline unpacks
+    // so the edits below can reach it. The official `image` is a 2112x2816 PNG still, used as the thumbnail.
+    // It reads the same "glyphoras.view" storage key as Glyphoras, so GLYPHORA_HOOK drives it unchanged.
+    // Like Glyphoras it fills any stage (it widens its own framing on a narrow one), so no `aspect` and no
+    // minAspect (E35: that layout is skipped on the kiosk anyway).
+    inflateInline: true,
+    // The tree is LIVE by design: on open, and every 60 s after, it asks the chain which Glyphoras the owner
+    // holds and regrows when that changes; if no RPC answers it uses the card list baked into the token, which
+    // the contract fills in from the owner's wallet when tokenURI is read. Matt's call (2026-12-25, the Birds,
+    // Marfa precedent): freeze it at Add time. Emptying the RPC list skips the lookup and the refresh timer, so
+    // the tree shows the Glyphoras held when it was added and makes no request; adding it again refreshes it.
+    // Then the stage's zero chrome (HANDOFF §6), the Glyphoras call carried over: the settings button (top
+    // right; HD, Grow on open, Replay growth) and the sound button (bottom right; opens a level mixer) are not
+    // drawn, and their tap areas and hover cursor are switched off, so a click in a corner cannot open either
+    // panel. What they set is offered as this collection's controls. The "WINTER 2026" lettering under the
+    // tree is part of the artwork and stays. If a find ever misses, the piece still plays with that bit back.
+    htmlReplace: [
+      { find: 'ask:"https://ethereum-rpc.publicnode.com https://eth.drpc.org https://rpc.mevblocker.io"', replace: 'ask:""' },
+      { find: 'soundIcon:!0,settingsIcon:!0,settingsOpen:b.settings.open', replace: 'soundIcon:!1,settingsIcon:!1,settingsOpen:b.settings.open' },
+      { find: 'K.hitSettings(ee.px*re,ee.py*re)', replace: '!1' },
+      { find: 'K.hitSound(ee.px*re,ee.py*re)', replace: '!1' },
+      { find: 'K.hitSettings(ee.px*we,ee.py*we)||K.hitSound(ee.px*we,ee.py*we)', replace: '!1' },
+    ],
+    // It turns on its own, and its lights twinkle, so no Animate control.
+    animateDefault: false,
+    animatable: false,
+    // The same three controls as Glyphoras, the same defaults, applied by the same hook: Music (the carols; the
+    // `music` key, so the Sound master gate covers it), Grow On Open (On: the tree grows from a seed, about
+    // 13 s to full, each time it comes up; the artist's default is off) and Quality (the artist's HD).
+    controls: [
+      { key: 'music', type: 'select', label: 'Music', default: 'on', options: [
+          { value: 'on',  label: 'On' },
+          { value: 'off', label: 'Off' },
+      ] },
+      { key: 'grow', type: 'select', label: 'Grow On Open', default: 'on', options: [
+          { value: 'on',  label: 'On' },
+          { value: 'off', label: 'Off' },
+      ] },
+      { key: 'quality', type: 'select', label: 'Quality', default: 'high', options: [
+          { value: 'high',     label: 'High' },
+          { value: 'standard', label: 'Standard' },
+      ] },
+    ],
+    controlHook: 'glyphora',
+    hookInHead: true,
+  },
+  {
     slug: 'the-wait',
     artist: 'Graffiti On Grave',
     name: 'The Wait',

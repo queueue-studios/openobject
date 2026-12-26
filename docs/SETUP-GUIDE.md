@@ -164,7 +164,7 @@ any noise, and it starts **On**. With it on, a video that came with sound plays 
 is the display, and a connected piece that came with music plays its music. Switch it to **Off** and the
 whole screen goes quiet: your videos are muted, and a musical piece like Chaz Wesley's *The Bloom* shows
 its calm, silent version (handy when you'd rather not re-level the TV's volume). Photos have no sound
-either way. *The Bloom* and *Glyphoras* each also have their own **Music** setting (in Settings) that fine-tunes just that piece
+either way. *The Bloom*, *Glyphoras* and *Merry Glyphoras* each also have their own **Music** setting (in Settings) that fine-tunes just that piece
 when Sound is On; with Sound Off, the display's master switch wins and the piece stays silent regardless.
 One quirk of ordinary web browsers: they don't let a page make sound until you've interacted with it, so
 if you're watching in a plain browser tab rather than the built-in display, a video may stay muted and a
@@ -256,6 +256,13 @@ It has three settings (in Settings): **Music** starts **On**; **Grow On Open** s
 flower grows from a seed each time it comes up in the rotation, taking about fifteen seconds to bloom
 (turn it off to have it appear already in bloom); and **Quality** starts on **High**, with a lighter **Standard** to try if the motion
 looks choppy on your display.
+Its companion, Gruff's *Merry Glyphoras*, is a winter tree drawn the same way, topped with a lotus of its
+own and hung with the owner's own Glyphoras as its flowers. Once grown it turns slowly, a full turn about
+once a minute, while its lights twinkle and it plays carols one after another. The tree shows the
+Glyphoras its owner held when you added it; if they change, delete the piece and add it again to bring
+the tree up to date. It fills any screen, and it has the same three settings as *Glyphoras*, starting
+the same way (**Music** On, **Grow On Open** On, so it grows from a seed in about fifteen seconds, and
+**Quality** High).
 And Galo's *Skeuomorphs* is a painting made of chunky pixels and a woven, textile-like texture: it opens as
 a few thin lines, which push each other apart and fill in into bold shapes within a few seconds, then keep
 drifting almost imperceptibly. It's a tall picture, so on a square frame or a widescreen Mac it sits centered
