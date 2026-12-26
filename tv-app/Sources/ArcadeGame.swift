@@ -92,8 +92,9 @@ final class ArcadeGame {
     // ── Holiday skins (as in arcade.js): an easter egg inside the easter egg. On certain LOCAL calendar
     // days the three enemies wear a themed sprite set; everything else (the fighter, paths, scoring, the
     // never-die logic) is untouched. The same three kinds and the same footprints, so hit boxes still fit.
-    // Christmas (Dec 24 and 25): boss = a decorated tree, escort = a stocking, grunt = a snowflake. ──
-    enum Holiday { case xmas }
+    // Christmas (Dec 24 and 25): boss = a decorated tree, escort = a stocking, grunt = a snowflake.
+    // Halloween (Oct 31): boss = a skull, escort = a jack-o'-lantern, grunt = a ghost. ──
+    enum Holiday { case xmas, halloween }
     private static let xmasBoss = makeSprite(
         pal: ["Y": hex(0xffd83d), "G": hex(0x2fc45a), "g": hex(0x178a3a), "R": hex(0xff3b30), "W": hex(0xeaf2ff), "N": hex(0x8a5a2b)],
         rows: [
@@ -141,11 +142,59 @@ final class ArcadeGame {
             ".I...IWI...I.",
             "....I.W.I....",
             "......W......" ])
-    private static let HOLIDAY_FORCE: Holiday? = nil // dev flip: .xmas shows that skin on any day; nil follows the calendar
+    private static let halloweenBoss = makeSprite(
+        pal: ["W": hex(0xeaf2ff), "K": hex(0x05121a)],
+        rows: [
+            "...WWWWWWW...",
+            "..WWWWWWWWW..",
+            ".WWWWWWWWWWW.",
+            ".WWWWWWWWWWW.",
+            ".WKKKWWWKKKW.",
+            ".WKKKWWWKKKW.",
+            ".WWKKWKWKKWW.",
+            "..WWWWKWWWW..",
+            "...WWWWWWW...",
+            "...WKWKWKW...",
+            "...WKWKWKW...",
+            "....WWWWW...." ])
+    private static let halloweenEscort = makeSprite(
+        pal: ["O": hex(0xff8a1f), "G": hex(0x2fc45a), "K": hex(0x05121a)],
+        rows: [
+            "......GG.....",
+            ".....GG......",
+            "..OOOOGOOOO..",
+            ".OOOOOOOOOOO.",
+            "OOOKOOOOOKOOO",
+            "OOKKKOOOKKKOO",
+            "OOOOOOKOOOOOO",
+            "OOOOOKKKOOOOO",
+            "OOOOOOOOOOOOO",
+            "OOKKKKKKKKKOO",
+            "OOOKKOKOKKOOO",
+            ".OOOOOOOOOOO.",
+            "..OOOOOOOOO.." ])
+    private static let halloweenGrunt = makeSprite(
+        pal: ["C": hex(0x7fd0ff), "K": hex(0x05121a)],
+        rows: [
+            "....CCCCC....",
+            "...CCCCCCC...",
+            "..CCCCCCCCC..",
+            "..CKKCCCKKC..",
+            "..CKKCCCKKC..",
+            "C.CCCCKCCCC.C",
+            "CCCCCCKCCCCCC",
+            ".CCCCCCCCCCC.",
+            "..CCCCCCCCC..",
+            "..CCCCCCCCC..",
+            "..CCCCCCCCC..",
+            "..CC.CCC.CC..",
+            "..C...C...C.." ])
+    private static let HOLIDAY_FORCE: Holiday? = nil // dev flip: .xmas | .halloween shows that skin on any day; nil follows the calendar
     // Which skin today wears, by the device's own local clock.
     private func holidayFor(_ d: Date) -> Holiday? {
         let c = Calendar.current.dateComponents([.month, .day], from: d)
         if c.month == 12 && (c.day == 24 || c.day == 25) { return .xmas }
+        if c.month == 10 && c.day == 31 { return .halloween }
         return nil
     }
 
@@ -468,6 +517,7 @@ final class ArcadeGame {
         let sp: Sprite
         switch e.skin {
         case .xmas: sp = e.kind == .boss ? Self.xmasBoss : (e.kind == .escort ? Self.xmasEscort : Self.xmasGrunt)
+        case .halloween: sp = e.kind == .boss ? Self.halloweenBoss : (e.kind == .escort ? Self.halloweenEscort : Self.halloweenGrunt)
         case nil: sp = e.kind == .boss ? Self.boss : (e.kind == .escort ? Self.escort : Self.grunt)
         }
         blitSprite(e.x, e.y, sp, e.kind == .boss ? 1.15 : 1, rot, ctx)

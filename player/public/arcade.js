@@ -96,7 +96,8 @@ window.RetroArcade = (function () {
   // ── Holiday skins: an easter egg inside the easter egg. On certain LOCAL calendar days the three
   // enemies wear a themed sprite set; everything else (the fighter, paths, scoring, the never-die
   // logic) is untouched. The same three kinds and the same footprints, so hit boxes still fit.
-  // Christmas (Dec 24 and 25): boss = a decorated tree, escort = a stocking, grunt = a snowflake. ──
+  // Christmas (Dec 24 and 25): boss = a decorated tree, escort = a stocking, grunt = a snowflake.
+  // Halloween (Oct 31): boss = a skull, escort = a jack-o'-lantern, grunt = a ghost. ──
   const HOLIDAY_SPRITES = {
     xmas: {
       boss: { pal: { Y: '#ffd83d', G: '#2fc45a', g: '#178a3a', R: '#ff3b30', W: '#eaf2ff', N: '#8a5a2b' }, rows: [
@@ -141,12 +142,56 @@ window.RetroArcade = (function () {
         "....I.W.I....",
         "......W......" ] },
     },
+    halloween: {
+      boss: { pal: { W: '#eaf2ff', K: '#05121a' }, rows: [
+        "...WWWWWWW...",
+        "..WWWWWWWWW..",
+        ".WWWWWWWWWWW.",
+        ".WWWWWWWWWWW.",
+        ".WKKKWWWKKKW.",
+        ".WKKKWWWKKKW.",
+        ".WWKKWKWKKWW.",
+        "..WWWWKWWWW..",
+        "...WWWWWWW...",
+        "...WKWKWKW...",
+        "...WKWKWKW...",
+        "....WWWWW...." ] },
+      escort: { pal: { O: '#ff8a1f', G: '#2fc45a', K: '#05121a' }, rows: [
+        "......GG.....",
+        ".....GG......",
+        "..OOOOGOOOO..",
+        ".OOOOOOOOOOO.",
+        "OOOKOOOOOKOOO",
+        "OOKKKOOOKKKOO",
+        "OOOOOOKOOOOOO",
+        "OOOOOKKKOOOOO",
+        "OOOOOOOOOOOOO",
+        "OOKKKKKKKKKOO",
+        "OOOKKOKOKKOOO",
+        ".OOOOOOOOOOO.",
+        "..OOOOOOOOO.." ] },
+      grunt: { pal: { C: '#7fd0ff', K: '#05121a' }, rows: [
+        "....CCCCC....",
+        "...CCCCCCC...",
+        "..CCCCCCCCC..",
+        "..CKKCCCKKC..",
+        "..CKKCCCKKC..",
+        "C.CCCCKCCCC.C",
+        "CCCCCCKCCCCCC",
+        ".CCCCCCCCCCC.",
+        "..CCCCCCCCC..",
+        "..CCCCCCCCC..",
+        "..CCCCCCCCC..",
+        "..CC.CCC.CC..",
+        "..C...C...C.." ] },
+    },
   };
-  const HOLIDAY_FORCE = null; // dev flip: 'xmas' shows that skin on any day; null follows the calendar
+  const HOLIDAY_FORCE = null; // dev flip: 'xmas' | 'halloween' shows that skin on any day; null follows the calendar
   // Which skin today wears, by the device's own local clock (month is 0-based: 11 = December).
   function holidayFor(d) {
     const m = d.getMonth(), day = d.getDate();
     if (m === 11 && (day === 24 || day === 25)) return 'xmas';
+    if (m === 9 && day === 31) return 'halloween';
     return null;
   }
 
