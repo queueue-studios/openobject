@@ -507,6 +507,9 @@ Collections can't fetch. Art already on the frame plays exactly as usual.
 - The frame restarts itself whenever it gets power, so a quick **power cycle at the outlet** (or a
   smart plug) fixes most hiccups.
 - For normal restarts, use the **Restart** button in the control panel.
+- If the **picture ever freezes** on one image (the control panel still works, but the screen does
+  not change), the frame notices within a few minutes and restarts its own display. The screen goes
+  black for a few seconds and the art comes back. You do not need to do anything.
 - If the control panel won't load, re-check that your device is on the same Wi-Fi as the frame, and
   try the **IP address** shown in the control panel instead of `openobject.local`.
 - If `openobject.local` stops working on **every** device while the art keeps playing, your router

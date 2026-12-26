@@ -1079,7 +1079,32 @@ app.post('/api/setup/connect', ah(async (req, res) => {
   setTimeout(() => { setupMode.applyLater(ssid, password).catch(() => {}); }, 400);
 }));
 
-app.get('/api/display', ah(async (_req, res) => {
+// Display watchdog (HANDOFF §17, roadmap E34): on the frame, notice when the kiosk's screen has stopped
+// being drawn and recover it (restart the kiosk, then reboot if it stalls again). The kiosk's display
+// page sends a frame counter with each poll; see src/display-watchdog.js. Frame role and Linux only, so
+// a Mac Host never records or acts, and OO_NO_DISPLAY_WATCHDOG=1 turns it off for bench work.
+const WATCHDOG_ON = process.platform === 'linux' && identity.deviceRole() === 'frame' && !process.env.OO_NO_DISPLAY_WATCHDOG;
+const displayWatchdogLib = require('./src/display-watchdog');
+const displayWatchdog = displayWatchdogLib.create({
+  sys: {
+    load: () => db.getSetting(displayWatchdogLib.SETTING_KEY, '[]'),
+    save: (json) => db.setSetting(displayWatchdogLib.SETTING_KEY, json),
+    // Name the piece for the journal: a Connected piece by collection and token, an upload by its file name.
+    describePiece: (id) => {
+      if (id == null) return null;
+      try {
+        const it = db.getLibraryItem(Number(id));
+        if (it) return `#${it.id} ${it.collection ? `${it.collection}${it.token_id != null ? ` token ${it.token_id}` : ''}` : (it.original_name || it.filename)}`;
+      } catch { /* a folder item, or the row is gone: fall back to the id */ }
+      return `#${id}`;
+    },
+  },
+});
+if (WATCHDOG_ON) displayWatchdog.start();
+
+app.get('/api/display', ah(async (req, res) => {
+  // The frame's own kiosk (the display page loaded on the frame itself) reports its frame counter here.
+  if (WATCHDOG_ON && isLocalRequest(req)) displayWatchdog.note(req.query);
   const settings = currentSettings();
   // Wi-Fi setup mode owns the panel while it is on (§11): the display shows how to reach the frame
   // rather than art, since there is nobody to see art on a frame nobody can reach. Unless the owner
@@ -1228,6 +1253,8 @@ app.get('/api/system', (_req, res) => {
     // not on a Mac/standalone, so only advertise it there; the control panel hides the line otherwise.
     mdns: process.platform === 'linux' ? 'openobject.local' : null,
     addresses: lanAddresses(), // reachable now from another device on the same network
+    // The frame's display watchdog (E34): whether it is watching, and the recoveries it has made. Frame only.
+    displayWatchdog: WATCHDOG_ON ? displayWatchdog.status() : undefined,
   });
 });
 

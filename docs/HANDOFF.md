@@ -1149,29 +1149,39 @@ mechanism is still unknown (roadmap E35), and a week without a freeze cannot rul
 watchdog below is therefore a safety net for whatever stalls the screen next, no longer the only answer
 to this freeze.
 
-**The gap it exposed.** Nothing on the frame notices a stuck screen. The kiosk unit restarts Chromium only
+**It recurred 2026-12-26, without `minAspect`.** After 17 days of kiosk uptime with no freeze, the screen
+froze a few hours after *Merry Glyphoras* (added the day before) was pinned. That piece declares no
+`minAspect`, and the kiosk skips the rule anyway, so the rule cannot be the cause of this one. The live
+snapshot matched 2026-12-02 point for point: 11.7 GB of 15.7 GB memory free, Chromium's renderer and GPU
+process idle, the GPU clock at 0 MHz, no i915 error state, and the display page still polling. The page
+even received the owner's unpin and unselect (the player showed nothing pinned), and the panel did not
+change. Restarting the kiosk recovered it. What this changes: the `minAspect` reading above is incomplete
+at best, and the one thing all three freezes share is a piece on Gruff's engine on screen (*Glyphoras*
+twice, its companion once). The first two say nothing about that, since the rotation was all *Glyphoras*;
+the third is suggestive, coming within hours of the pin after 17 clean days, and is still a correlation
+with no mechanism (roadmap E35). The `minAspect` skip stays: it changes nothing visible on the square
+panel, and one freeze without the rule does not show the rule is harmless.
+
+**The gap it exposed.** Nothing on the frame noticed a stuck screen. The kiosk unit restarts Chromium only
 if the process exits, and a hung page does not exit. For an appliance meant to run unattended (and for the
 next owner, who may not know how to SSH in), the frame should recover on its own.
 
-**Sketch.**
-- **Signal.** The display already polls `/api/display` every 5 s (`display.js` `tick`), so the player can
-  record when the kiosk's display last checked in. A hung main thread stops that poll, which is the case
-  seen here. A poll can keep running while the screen itself is stuck (a stalled compositor or GPU), so a
-  stronger signal is a heartbeat stamped from `requestAnimationFrame`, sent with the poll: it proves frames
-  are being produced, not only that JS runs.
-- **Scope.** Frame role only, and only the kiosk's own display (the localhost client). A Mac browser tab
-  is throttled when hidden and is not ours to restart.
-- **Recovery, in steps.** First restart the kiosk (Chromium) after a few minutes without a heartbeat. If
-  it freezes again soon after, reboot. Restarting `openobject-kiosk.service` through systemctl would need
-  a new polkit rule (Tier 2), but it may not be needed: the player and the kiosk both run as the
-  `openobject` user, so the player can end the kiosk's `cage` process itself, and the unit's
-  `Restart=always` brings the whole kiosk back two seconds later. That path is Tier 1 and ships over the
-  air. Reboot is already permitted (§10) as the second step.
-- **Leave a trace.** Log each recovery to the journal with which piece was on screen, so a repeat is
-  diagnosable without catching it live. The missing clue on 2026-11-30 was what Chromium was doing at
-  the moment of the freeze.
-- **Open:** the threshold (long enough that a slow Connected generate never trips it; §7 already allows a
-  30 s reveal backstop), and whether Sleep's blank screen needs to keep the heartbeat alive.
+**Built 2026-12-26** (`player/src/display-watchdog.js`; the full record is §20 2026-12-26, roadmap E34 until
+it is proven on the frame). In short:
+- **Signal.** The display page asks for one animation frame per 5 s poll and sends the running count with
+  the poll (`/api/display?beat=`). In every freeze the poll kept running while drawing stopped, so the
+  count is the signal; a page that stops polling leaves the count unchanged too, so one rule covers both.
+- **Scope.** A frame Host only, and only its own kiosk (a poll from localhost). A browser tab on a Mac is
+  throttled when hidden and is not ours to restart.
+- **Recovery.** Three minutes without a new frame: the player ends the kiosk's `cage` process (same user,
+  no new privilege, so it ships over the air) and the unit's `Restart=always` brings Chromium back. A
+  second stall within 30 minutes of that: reboot, at most once a day. After three kiosk restarts in six
+  hours it stops and waits for a person.
+- **Servicing.** It does nothing while the kiosk is stopped on purpose or a text console is in front.
+- **Trace.** Each recovery goes to the journal and into `/api/system` (`displayWatchdog.recoveries`): the
+  piece on screen, whether the page was still polling, and whether the page believed it was hidden.
+- **Sleep** needs no special case: the count advances on a static screen (checked in a browser on the
+  idle screen).
 
 ---
 
@@ -1204,6 +1214,59 @@ The original software is a standard Android app running in **Waydroid** (a Linea
 ## 20. Build decision log
 
 Living record of decisions taken during the build (newest first). When any of these affect user-facing behavior, the Setup Guide is updated in the same change (§16).
+
+### 2026-12-26: The frame's screen froze a third time, and the frame now recovers a frozen screen on its own (display watchdog)
+
+**What happened.** Matt pinned *Merry Glyphoras* (added the day before); a few hours later the panel was
+stuck on one image. He unpinned and unselected it from Safari, the player took the change, and the screen
+did not move. A snapshot taken before anything was touched (`Backup/frame-frozen-2026-12-26.log`,
+gitignored) matched the 2026-12-02 freeze exactly: the machine idle with memory free, Chromium drawing
+nothing (GPU clock 0 MHz), no graphics error, the display page still polling. The kiosk had been up 17
+days. A kiosk restart recovered it.
+
+**What it rules out.** The 2026-12-09 entry below blamed the `minAspect` layout. *Merry Glyphoras* does not
+declare it and the kiosk skips it, so it did not cause this freeze. All three freezes had a piece on
+Gruff's engine on screen; that is a lead, not a finding (§17 "Display watchdog", roadmap E35). The skip
+stays.
+
+**What was built (roadmap E34).** The frame notices a screen that has stopped being drawn and brings it
+back, with no person and no cause needed.
+- **`player/public/display.js`.** Each 5 s poll asks for one `requestAnimationFrame` and sends the count
+  delivered so far, with the piece on screen and `document.hidden`: `/api/display?beat=N&piece=ID&hidden=0`.
+  One request per poll, so it adds no load and forces no redraw. Every Host receives the query; only a
+  frame reads it.
+- **`player/src/display-watchdog.js`.** On a frame (`OO_ROLE=frame`, Linux), for polls from localhost only,
+  the player records when the count last changed. Checked every 15 s: **three minutes** with no change
+  (well past the 30 s reveal backstop and a kiosk restart) is a stall, whether the page is still polling
+  or has gone quiet.
+- **Recovery.** First, restart the kiosk: the player finds the `cage` processes owned by its own user in
+  `/proc` and sends SIGTERM, then SIGKILL to those same processes if they are still there 8 s later;
+  `openobject-kiosk.service` (`Restart=always`) relaunches. No polkit rule, no installer re-run, so it
+  arrives by Software Update. A second stall **within 30 minutes** of a kiosk restart reboots
+  (`systemctl reboot`, already granted, §10).
+- **Bounds, so a fault in the watchdog cannot loop the frame.** At most one reboot per 24 hours and three
+  kiosk restarts per six hours; then it logs that it is waiting for a person and does nothing until
+  drawing resumes. The history is kept in the settings store (`display_watchdog_log`, last 20), so the
+  limits hold across a player restart and a reboot.
+- **It stays out of the way of servicing.** No action when no `cage` is running (the kiosk was stopped on
+  purpose; a crashed one is already restarted by systemd) or when `/sys/class/tty/tty0/active` is not
+  `tty1` (someone pressed Ctrl+Alt+F2; the kiosk draws nothing then). `OO_NO_DISPLAY_WATCHDOG=1` turns it
+  off.
+- **It is not armed until the kiosk's page has sent a count** since the player started, so a display page
+  from before this change is never judged.
+- **The trace.** A journal line per recovery (`[display-watchdog] no new frame for 185 s while showing
+  #148 merry-glyphoras token 112 (page still polling, reporting itself visible): restarting the kiosk`),
+  and the same history in `/api/system` as `displayWatchdog`, readable from any device on the network.
+  `hidden` is recorded because one untested explanation for the stall is Chromium deciding its window is
+  not visible.
+
+**Checked.** The decision logic against a simulated clock, ten cases: a healthy display, a stall with the
+poll running, a hung page, a repeat stall (restart, then reboot, then the limits), history surviving a
+restart, the two servicing guards, a page reload, and isolated stalls hours apart. The heartbeat in a real
+browser against a local player: the count advanced on every poll on the static idle screen. **Not yet
+run on the frame**: ending `cage` from the player, and the whole path end to end. The test is to stop
+Chromium's renderers on the frame (`sudo pkill -STOP -f -- --type=renderer`) and watch the kiosk come
+back by itself about three minutes later. (Matt, 2026-12-26.)
 
 ### 2026-12-26: Retro Arcade wears a Halloween skin on October 31
 
@@ -1539,8 +1602,9 @@ then ran an all-Glyphoras rotation for seven days with no freeze, so the skip is
 
 **What is not known.** Why a flex container and a `dvh`/`dvw` height would stop frames reaching the panel
 (roadmap E35). Until that is understood, treat any new full-stage layout rule as something to check on the
-frame's kiosk before it ships there, and note that the frame still has nothing that recovers a stalled
-screen on its own (roadmap E34).
+frame's kiosk before it ships there. (Update 2026-12-26: the screen froze again on a piece that does not
+use `minAspect`, so this entry's reading is incomplete at best, and the frame now recovers a stalled
+screen on its own; see the 2026-12-26 entry.)
 
 ### 2026-11-29: *Glyphoras* squares itself on a portrait screen (`minAspect`, a new layout seam)
 

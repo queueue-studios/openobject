@@ -601,9 +601,26 @@ function checkAssets(state) {
   location.reload();
 }
 
+// Drawing heartbeat (HANDOFF §17 "Display watchdog", roadmap E34). The frame's screen has frozen while
+// this page kept polling and nothing logged: the browser had stopped presenting frames. A poll cannot
+// show that, so each poll also asks for one animation frame and reports how many have been delivered.
+// A count that stops changing tells the frame's player that drawing has stopped, and it restarts the
+// kiosk. One request per poll, so it costs nothing measurable and never forces the screen to redraw.
+// Sent to every Host; only a frame acts on it, and only for its own kiosk. `piece` and `hidden` are for
+// the trace the player keeps (which piece was up, and whether the page believed it was hidden).
+let beat = 0;
+let beatPending = false;
+function stampBeat() {
+  if (beatPending) return;
+  beatPending = true;
+  requestAnimationFrame(() => { beatPending = false; beat++; });
+}
+
 async function tick() {
   try {
-    const state = await fetch('/api/display').then((r) => r.json());
+    stampBeat();
+    const q = 'beat=' + beat + '&piece=' + encodeURIComponent(currentId == null ? '' : currentId) + '&hidden=' + (document.hidden ? 1 : 0);
+    const state = await fetch('/api/display?' + q).then((r) => r.json());
     checkAssets(state);
     apply(state);
   } catch {
