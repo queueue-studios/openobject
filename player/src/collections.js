@@ -879,14 +879,18 @@ const REGISTRY = [
     // Then the stage's zero chrome (HANDOFF §6), the Glyphoras call carried over: the settings button (top
     // right; HD, Grow on open, Replay growth) and the sound button (bottom right; opens a level mixer) are not
     // drawn, and their tap areas and hover cursor are switched off, so a click in a corner cannot open either
-    // panel. What they set is offered as this collection's controls. The "WINTER 2026" lettering under the
-    // tree is part of the artwork and stays. If a find ever misses, the piece still plays with that bit back.
+    // panel. What they set is offered as this collection's controls. The last edit drops the "WINTER 2026"
+    // lettering the piece prints under the tree once grown: first kept as the artist's render, then removed
+    // the same day after Matt saw it on the frame (2026-12-25). The artist paints a black box behind the
+    // letters, so the edit skips the whole draw (box and letters) and the reflection beneath shows through.
+    // If a find ever misses, the piece still plays with that bit back.
     htmlReplace: [
       { find: 'ask:"https://ethereum-rpc.publicnode.com https://eth.drpc.org https://rpc.mevblocker.io"', replace: 'ask:""' },
       { find: 'soundIcon:!0,settingsIcon:!0,settingsOpen:b.settings.open', replace: 'soundIcon:!1,settingsIcon:!1,settingsOpen:b.settings.open' },
       { find: 'K.hitSettings(ee.px*re,ee.py*re)', replace: '!1' },
       { find: 'K.hitSound(ee.px*re,ee.py*re)', replace: '!1' },
       { find: 'K.hitSettings(ee.px*we,ee.py*we)||K.hitSound(ee.px*we,ee.py*we)', replace: '!1' },
+      { find: 'Se>0&&Wc(he,n.words,he.height/t,Se)', replace: '0' },
     ],
     // It turns on its own, and its lights twinkle, so no Animate control.
     animateDefault: false,
