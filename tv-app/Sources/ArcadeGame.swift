@@ -89,6 +89,66 @@ final class ArcadeGame {
             "WWW.WRW.WWW",
             "RW...B...WR" ])
 
+    // ── Holiday skins (as in arcade.js): an easter egg inside the easter egg. On certain LOCAL calendar
+    // days the three enemies wear a themed sprite set; everything else (the fighter, paths, scoring, the
+    // never-die logic) is untouched. The same three kinds and the same footprints, so hit boxes still fit.
+    // Christmas (Dec 24 and 25): boss = a decorated tree, escort = a stocking, grunt = a snowflake. ──
+    enum Holiday { case xmas }
+    private static let xmasBoss = makeSprite(
+        pal: ["Y": hex(0xffd83d), "G": hex(0x2fc45a), "g": hex(0x178a3a), "R": hex(0xff3b30), "W": hex(0xeaf2ff), "N": hex(0x8a5a2b)],
+        rows: [
+            "......Y......",
+            ".....YYY.....",
+            "......G......",
+            ".....GGG.....",
+            "....GGRGG....",
+            "...gGGGGGg...",
+            "....GGGYG....",
+            "...GWGGGGG...",
+            "..gGGGGRGGg..",
+            "...GGYGGGG...",
+            "..GGGGGGWGG..",
+            ".gGRGGGGGGGg.",
+            ".....NNN....." ])
+    private static let xmasEscort = makeSprite(
+        pal: ["R": hex(0xff3b30), "W": hex(0xeaf2ff)],
+        rows: [
+            ".....WWWWWWW.",
+            ".....WWWWWWW.",
+            "......RRRRR..",
+            "......RRRRR..",
+            "......RRRRR..",
+            "......RRRRR..",
+            ".....RRRRRR..",
+            "..RRRRRRRRR..",
+            ".WRRRRRRRRR..",
+            ".WWRRRRRRRW..",
+            ".WWRRRRRRWW..",
+            "..WRRRRRWW..." ])
+    private static let xmasGrunt = makeSprite(
+        pal: ["W": hex(0xeaf2ff), "I": hex(0x7fd0ff), "B": hex(0x2b6bff)],
+        rows: [
+            "......W......",
+            "....I.W.I....",
+            ".I...IWI...I.",
+            "..I...W...I..",
+            "...I.IWI.I...",
+            "..I.I.B.I.I..",
+            "WWWWWWBWWWWWW",
+            "..I.I.B.I.I..",
+            "...I.IWI.I...",
+            "..I...W...I..",
+            ".I...IWI...I.",
+            "....I.W.I....",
+            "......W......" ])
+    private static let HOLIDAY_FORCE: Holiday? = nil // dev flip: .xmas shows that skin on any day; nil follows the calendar
+    // Which skin today wears, by the device's own local clock.
+    private func holidayFor(_ d: Date) -> Holiday? {
+        let c = Calendar.current.dateComponents([.month, .day], from: d)
+        if c.month == 12 && (c.day == 24 || c.day == 25) { return .xmas }
+        return nil
+    }
+
     // Formation: rows of slots near the top; bosses up top, red crabs, then blue bees (like the genre).
     private let COLS = 8, ROWS = 5
     private let SLOT_W = 21.0, SLOT_H = 15.0, GRID_TOP = 70.0
@@ -100,6 +160,7 @@ final class ArcadeGame {
     private enum EState { case enter, form, dive }
     private struct Enemy {
         var kind: Kind
+        var skin: Holiday?
         var state: EState
         var t: Double
         var speed: Double
@@ -162,10 +223,12 @@ final class ArcadeGame {
     private func spawnWave() {
         wave += 1
         enemies = []; bullets = []; eBullets = []; spawnQueue = []
+        // The skin is chosen per wave, so a demo left running past midnight changes at the next wave.
+        let skin = Self.HOLIDAY_FORCE ?? holidayFor(Date())
         var i = 0
         for r in 0..<ROWS { for c in 0..<COLS {
             let T = slot(c, r), grp = i / 8, path = entryPath(grp, T)
-            spawnQueue.append((at: Double(i) * 0.1, e: Enemy(kind: kindForRow(r), state: .enter, t: 0, speed: rand(0.5, 0.62),
+            spawnQueue.append((at: Double(i) * 0.1, e: Enemy(kind: kindForRow(r), skin: skin, state: .enter, t: 0, speed: rand(0.5, 0.62),
                                                              path: path, dive: nil, slot: T, x: path[0].x, y: path[0].y, heading: 0, fireCd: rand(1, 4))))
             i += 1
         } }
@@ -402,7 +465,11 @@ final class ArcadeGame {
 
     private func drawEnemy(_ e: Enemy, _ ctx: GraphicsContext) {
         let rot = e.state == .enter || e.state == .dive ? e.heading : 0
-        let sp = e.kind == .boss ? Self.boss : (e.kind == .escort ? Self.escort : Self.grunt)
+        let sp: Sprite
+        switch e.skin {
+        case .xmas: sp = e.kind == .boss ? Self.xmasBoss : (e.kind == .escort ? Self.xmasEscort : Self.xmasGrunt)
+        case nil: sp = e.kind == .boss ? Self.boss : (e.kind == .escort ? Self.escort : Self.grunt)
+        }
         blitSprite(e.x, e.y, sp, e.kind == .boss ? 1.15 : 1, rot, ctx)
     }
 

@@ -93,6 +93,63 @@ window.RetroArcade = (function () {
       "RW...B...WR" ] },
   };
 
+  // ── Holiday skins: an easter egg inside the easter egg. On certain LOCAL calendar days the three
+  // enemies wear a themed sprite set; everything else (the fighter, paths, scoring, the never-die
+  // logic) is untouched. The same three kinds and the same footprints, so hit boxes still fit.
+  // Christmas (Dec 24 and 25): boss = a decorated tree, escort = a stocking, grunt = a snowflake. ──
+  const HOLIDAY_SPRITES = {
+    xmas: {
+      boss: { pal: { Y: '#ffd83d', G: '#2fc45a', g: '#178a3a', R: '#ff3b30', W: '#eaf2ff', N: '#8a5a2b' }, rows: [
+        "......Y......",
+        ".....YYY.....",
+        "......G......",
+        ".....GGG.....",
+        "....GGRGG....",
+        "...gGGGGGg...",
+        "....GGGYG....",
+        "...GWGGGGG...",
+        "..gGGGGRGGg..",
+        "...GGYGGGG...",
+        "..GGGGGGWGG..",
+        ".gGRGGGGGGGg.",
+        ".....NNN....." ] },
+      escort: { pal: { R: '#ff3b30', W: '#eaf2ff' }, rows: [
+        ".....WWWWWWW.",
+        ".....WWWWWWW.",
+        "......RRRRR..",
+        "......RRRRR..",
+        "......RRRRR..",
+        "......RRRRR..",
+        ".....RRRRRR..",
+        "..RRRRRRRRR..",
+        ".WRRRRRRRRR..",
+        ".WWRRRRRRRW..",
+        ".WWRRRRRRWW..",
+        "..WRRRRRWW..." ] },
+      grunt: { pal: { W: '#eaf2ff', I: '#7fd0ff', B: '#2b6bff' }, rows: [
+        "......W......",
+        "....I.W.I....",
+        ".I...IWI...I.",
+        "..I...W...I..",
+        "...I.IWI.I...",
+        "..I.I.B.I.I..",
+        "WWWWWWBWWWWWW",
+        "..I.I.B.I.I..",
+        "...I.IWI.I...",
+        "..I...W...I..",
+        ".I...IWI...I.",
+        "....I.W.I....",
+        "......W......" ] },
+    },
+  };
+  const HOLIDAY_FORCE = null; // dev flip: 'xmas' shows that skin on any day; null follows the calendar
+  // Which skin today wears, by the device's own local clock (month is 0-based: 11 = December).
+  function holidayFor(d) {
+    const m = d.getMonth(), day = d.getDate();
+    if (m === 11 && (day === 24 || day === 25)) return 'xmas';
+    return null;
+  }
+
   // Formation: rows of slots near the top; bosses up top, red crabs, then blue bees (like the genre).
   const COLS = 8, ROWS = 5, SLOT_W = 21, SLOT_H = 15, GRID_TOP = 70;
   const GRID_X0 = FIELD / 2 - ((COLS - 1) * SLOT_W) / 2;
@@ -125,10 +182,12 @@ window.RetroArcade = (function () {
   function spawnWave() {
     wave++;
     enemies = []; bullets = []; eBullets = []; spawnQueue = [];
+    // The skin is chosen per wave, so a demo left running past midnight changes at the next wave.
+    const skin = HOLIDAY_FORCE || holidayFor(new Date());
     let i = 0;
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
       const T = slot(c, r), grp = Math.floor(i / 8), path = entryPath(grp, T);
-      spawnQueue.push({ at: i * 0.1, e: { kind: kindForRow(r), state: 'enter', t: 0, speed: rand(0.5, 0.62),
+      spawnQueue.push({ at: i * 0.1, e: { kind: kindForRow(r), skin, state: 'enter', t: 0, speed: rand(0.5, 0.62),
         path, slot: T, x: path[0].x, y: path[0].y, heading: 0, fireCd: rand(1, 4) } });
       i++;
     }
@@ -320,7 +379,7 @@ window.RetroArcade = (function () {
 
   function drawEnemy(e) {
     const rot = e.state === 'enter' || e.state === 'dive' ? e.heading : 0;
-    blitSprite(e.x, e.y, SPRITES[e.kind], e.kind === 'boss' ? 1.15 : 1, rot);
+    blitSprite(e.x, e.y, (HOLIDAY_SPRITES[e.skin] || SPRITES)[e.kind], e.kind === 'boss' ? 1.15 : 1, rot);
   }
 
   // ── Marquee + HUD text: a 5×7 BITMAP FONT drawn as hard pixel blocks (fillRect), so the logo and
