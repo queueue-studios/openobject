@@ -1166,8 +1166,8 @@ panel, and one freeze without the rule does not show the rule is harmless.
 if the process exits, and a hung page does not exit. For an appliance meant to run unattended (and for the
 next owner, who may not know how to SSH in), the frame should recover on its own.
 
-**Built 2026-12-26** (`player/src/display-watchdog.js`; the full record is §20 2026-12-26, roadmap E34 until
-it is proven on the frame). In short:
+**Built 2026-12-26** (`player/src/display-watchdog.js`; the full record is §20 2026-12-26, where it was
+verified on the frame the same day). In short:
 - **Signal.** The display page asks for one animation frame per 5 s poll and sends the running count with
   the poll (`/api/display?beat=`). In every freeze the poll kept running while drawing stopped, so the
   count is the signal; a page that stops polling leaves the count unchanged too, so one rule covers both.
@@ -1229,7 +1229,7 @@ declare it and the kiosk skips it, so it did not cause this freeze. All three fr
 Gruff's engine on screen; that is a lead, not a finding (§17 "Display watchdog", roadmap E35). The skip
 stays.
 
-**What was built (roadmap E34).** The frame notices a screen that has stopped being drawn and brings it
+**What was built (was roadmap E34).** The frame notices a screen that has stopped being drawn and brings it
 back, with no person and no cause needed.
 - **`player/public/display.js`.** Each 5 s poll asks for one `requestAnimationFrame` and sends the count
   delivered so far, with the piece on screen and `document.hidden`: `/api/display?beat=N&piece=ID&hidden=0`.
@@ -1263,10 +1263,15 @@ back, with no person and no cause needed.
 **Checked.** The decision logic against a simulated clock, ten cases: a healthy display, a stall with the
 poll running, a hung page, a repeat stall (restart, then reboot, then the limits), history surviving a
 restart, the two servicing guards, a page reload, and isolated stalls hours apart. The heartbeat in a real
-browser against a local player: the count advanced on every poll on the static idle screen. **Not yet
-run on the frame**: ending `cage` from the player, and the whole path end to end. The test is to stop
-Chromium's renderers on the frame (`sudo pkill -STOP -f -- --type=renderer`) and watch the kiosk come
-back by itself about three minutes later. (Matt, 2026-12-26.)
+browser against a local player: the count advanced on every poll on the static idle screen. **Verified on the
+frame the same day**, after it took the update over the air: Matt paused Chromium's renderers
+(`sudo pkill -STOP -f -- --type=renderer`), the picture froze, and 186 s later the player restarted the
+kiosk; the screen went black for a few seconds and the rotation resumed on the next piece, with nobody
+touching it. The frame's record of it: `restart-kiosk`, piece `#141 Petio-Run official.mp4`, page not
+polling, page visible. That test is the hung-page form of a stall. The form seen in the three real
+freezes (page still polling, drawing stopped) uses the same count and the same recovery, and is covered
+by the simulated cases, but has not been reproduced on the frame, since nobody knows how to cause it.
+(Matt, 2026-12-26.)
 
 ### 2026-12-26: Retro Arcade wears a Halloween skin on October 31
 
